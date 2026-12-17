@@ -10,23 +10,26 @@ using System.IO;
 
 static class MarsIcon
 {
-    const int N = 1024, SS = 3;
+    const int N = 1024, SS = 3, TextFrom = 48;
 
     static int Main(string[] args)
     {
         var outDir = args.Length > 0 ? args[0] : ".";
         Directory.CreateDirectory(outDir);
         using (var big = Render())
+        using (var logo = WithLogo(big))
         {
             big.Save(Path.Combine(outDir, "mars-1024.png"), ImageFormat.Png);
-            int[] sizes = { 16, 24, 32, 48, 64, 128, 256 };
+            logo.Save(Path.Combine(outDir, "logo-1024.png"), ImageFormat.Png);
+            // small sizes: the planet alone (lettering would only be noise); from 48 px on: planet with lettering
+            int[] sizes = { 16, 24, 32, 48, 64, 96, 128, 256 };
             var bmps = new Bitmap[sizes.Length];
             for (int i = 0; i < sizes.Length; i++)
             {
-                bmps[i] = Scale(big, sizes[i]);
-                bmps[i].Save(Path.Combine(outDir, "mars-" + sizes[i] + ".png"), ImageFormat.Png);
+                bmps[i] = Scale(sizes[i] >= TextFrom ? logo : big, sizes[i]);
+                bmps[i].Save(Path.Combine(outDir, "icon-" + sizes[i] + ".png"), ImageFormat.Png);
             }
-            WriteIco(Path.Combine(outDir, "mg-hd.ico"), new[] { bmps[0], bmps[1], bmps[2], bmps[3], bmps[4], bmps[6] });
+            WriteIco(Path.Combine(outDir, "mg-hd.ico"), bmps);
             foreach (var b in bmps) b.Dispose();
         }
         return 0;
@@ -167,6 +170,93 @@ static class MarsIcon
     static double Smooth(double e0, double e1, double v) { double t = Math.Max(0, Math.Min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
     static double[] Norm(double x, double y, double z) { double l = Math.Sqrt(x * x + y * y + z * z); return new[] { x / l, y / l, z / l }; }
     static byte Clamp(double v) { return (byte)Math.Max(0, Math.Min(255, Math.Round(v))); }
+
+    // ------------------------------------------------------------------ lettering
+
+    /// <summary>
+    /// "MARTIAN / GOTHIC" across the lower half of the planet like the original icon's logo band, in the launcher's
+    /// style (Trebuchet, letter-spaced, light with a red glow), plus a small superscript "HD" in the launcher's blue.
+    /// </summary>
+    static Bitmap WithLogo(Bitmap planet)
+    {
+        var bmp = new Bitmap(planet);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            var fam = new FontFamily("Trebuchet MS");
+            float em1 = N * 0.170f, em2 = N * 0.170f, emHd = N * 0.105f;
+            using (var p1 = Line(fam, "MARTIAN", em1, N * 0.020f))
+            using (var p2 = Line(fam, "GOTHIC", em2, N * 0.020f))
+            using (var ph = Line(fam, "HD", emHd, N * 0.004f))
+            {
+                var b1 = p1.GetBounds(); var b2 = p2.GetBounds(); var bh = ph.GetBounds();
+                float gap = N * 0.030f, hdGap = N * 0.018f;
+                float y1 = N * 0.505f;
+                float y2 = y1 + b1.Height + gap;
+                float w2 = b2.Width + hdGap + bh.Width;
+                Place(p1, (N - b1.Width) / 2f - b1.X, y1 - b1.Y);
+                Place(p2, (N - w2) / 2f - b2.X, y2 - b2.Y);
+                b2 = p2.GetBounds();
+                Place(ph, b2.Right + hdGap - bh.X, b2.Y - bh.Height * 0.30f - bh.Y);
+
+                foreach (var path in new[] { p1, p2 }) DrawLetters(g, path, Color.FromArgb(255, 255, 250, 244), Color.FromArgb(255, 255, 196, 170), Color.FromArgb(255, 120, 20, 12));
+                DrawLetters(g, ph, Color.FromArgb(255, 226, 246, 255), Color.FromArgb(255, 120, 200, 236), Color.FromArgb(255, 10, 40, 70));
+            }
+            fam.Dispose();
+        }
+        return bmp;
+    }
+
+    static GraphicsPath Line(FontFamily fam, string text, float em, float spacing)
+    {
+        // letter-spaced like the launcher header: one glyph at a time
+        var path = new GraphicsPath();
+        float x = 0;
+        using (var fmt = StringFormat.GenericTypographic)
+            foreach (char ch in text)
+            {
+                using (var gp = new GraphicsPath())
+                {
+                    gp.AddString(ch.ToString(), fam, (int)FontStyle.Bold, em, new PointF(x, 0), fmt);
+                    var b = gp.GetBounds();
+                    path.AddPath(gp, false);
+                    x = (b.Width > 0 ? b.Right : x + em * 0.3f) + spacing;
+                }
+            }
+        return path;
+    }
+
+    static void Place(GraphicsPath p, float dx, float dy)
+    {
+        using (var m = new Matrix()) { m.Translate(dx, dy); p.Transform(m); }
+    }
+
+    static void DrawLetters(Graphics g, GraphicsPath path, Color top, Color bottom, Color glowCol)
+    {
+        var r = path.GetBounds();
+        // soft glow, then a dark outline for contrast on the planet, then a vertical "polished" gradient
+        for (int i = 6; i >= 1; i--)
+            using (var pen = new Pen(Color.FromArgb(22, glowCol), N * 0.010f * i) { LineJoin = LineJoin.Round })
+                g.DrawPath(pen, path);
+        using (var pen = new Pen(Color.FromArgb(200, 30, 6, 4), N * 0.014f) { LineJoin = LineJoin.Round })
+            g.DrawPath(pen, path);
+        using (var br = new LinearGradientBrush(new PointF(0, r.Top), new PointF(0, r.Bottom + 1), top, bottom))
+        {
+            var blend = new ColorBlend
+            {
+                Positions = new[] { 0f, 0.48f, 0.52f, 1f },
+                Colors = new[] { top, Color.FromArgb(255, Mix(top, bottom, 0.35f)), bottom, Color.FromArgb(255, Mix(bottom, top, 0.25f)) },
+            };
+            br.InterpolationColors = blend;
+            g.FillPath(br, path);
+        }
+    }
+
+    static Color Mix(Color a, Color b, float t)
+    {
+        return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+    }
 
     // ------------------------------------------------------------------ output
 
