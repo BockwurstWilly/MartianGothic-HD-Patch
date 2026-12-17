@@ -136,11 +136,30 @@ namespace MartianGothicHD
             {
                 File.SetAttributes(path, FileAttributes.Normal);
                 File.Replace(tmp, path, null);
+                DeleteReplaceLeftovers(path);
             }
             else
             {
                 File.Move(tmp, path);
             }
+        }
+
+        /// <summary>
+        /// File.Replace on a file that is in use (e.g. a running launcher) renames the old file to
+        /// "&lt;name&gt;~RF&lt;hex&gt;.TMP" instead of deleting it. Remove such leftovers (if no longer locked).
+        /// </summary>
+        public static void DeleteReplaceLeftovers(string path)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+                if (!Directory.Exists(dir)) return;
+                foreach (var f in Directory.GetFiles(dir, Path.GetFileName(path) + "~RF*.TMP"))
+                {
+                    try { File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
         }
     }
 }

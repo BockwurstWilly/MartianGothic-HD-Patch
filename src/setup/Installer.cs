@@ -85,15 +85,34 @@ namespace MartianGothicHD
         readonly Action<string> log;
         public Installer(Action<string> log) { this.log = log ?? (_ => { }); }
 
+        /// <summary>Optional progress for the setup window: step text (T key) and 0..1. Never changes what is installed.</summary>
+        public Action<string, float> Progress;
+        void Step(string key, float f) { if (Progress != null) Progress(key, Math.Max(0f, Math.Min(1f, f))); }
+
         public static bool IsInstalled(string dir)
         {
             return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, StateIni));
         }
 
+        /// <summary>Version recorded in _HDPatch\install.ini, or null.</summary>
+        public static string InstalledVersion(string dir)
+        {
+            if (!IsInstalled(dir)) return null;
+            return IniDoc.Load(Path.Combine(dir, StateIni)).Get("Install", "Version");
+        }
+
+        public static bool Patch2Applied(string dir)
+        {
+            return IsInstalled(dir) && IniDoc.Load(Path.Combine(dir, StateIni)).GetBool("Install", "AppliedOfficialPatch2", false);
+        }
+
         public void Install(string dir, InstallOptions o)
         {
+            Step("su_step_check", 0.02f);
             if (Game.IsRunning(dir))
                 throw new InvalidOperationException(T.Get("err_running"));
+            if (Game.IsLauncherRunning(dir, 8000))
+                throw new InvalidOperationException(T.Get("err_launcher_running"));
             var problems = Game.Check(dir);
             if (problems.Count > 0)
                 throw new InvalidOperationException(T.Get("err_check") + "\n" + string.Join("\n", problems));
@@ -143,6 +162,7 @@ namespace MartianGothicHD
             //     Originals are backed up for byte-exact uninstall; newly added files are tracked in patch2_files.txt.
             if (!state.GetBool("Install", "AppliedOfficialPatch2", false))
             {
+                Step("su_step_patch2", 0.08f);
                 var patch2Files = new HashSet<string>(ReadList(dir, Patch2FileList), StringComparer.OrdinalIgnoreCase);
                 var patch2Dirs = new HashSet<string>(ReadList(dir, Patch2DirList), StringComparer.OrdinalIgnoreCase);
                 Action persist = () =>
@@ -179,8 +199,11 @@ namespace MartianGothicHD
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
             using (var zip = new ZipArchive(s, ZipArchiveMode.Read))
             {
-                foreach (var e in zip.Entries.OrderBy(x => x.FullName))
+                var ordered = zip.Entries.OrderBy(x => x.FullName).ToList();
+                int done = 0;
+                foreach (var e in ordered)
                 {
+                    Step("su_step_files", 0.55f + 0.33f * done++ / Math.Max(1, ordered.Count));
                     var norm = e.FullName.Replace('\\', '/');
                     if (norm.EndsWith("/")) continue;
                     if (norm.StartsWith("_patch2/", StringComparison.OrdinalIgnoreCase)) continue;
@@ -204,10 +227,12 @@ namespace MartianGothicHD
             WriteList(dir, files);
 
             // 2. Apply settings (defaults on fresh install, preserved on update)
+            Step("su_step_settings", 0.9f);
             settings.Save(dir);
             settings.Apply(dir);
 
             // 3. Uninstaller copy, shortcuts, HKCU Apps & Features entry
+            Step("su_step_links", 0.95f);
             var self = Assembly.GetExecutingAssembly().Location;
             var copy = Path.Combine(dir, Game.PatchDir, SetupCopy);
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(copy), StringComparison.OrdinalIgnoreCase))
@@ -225,6 +250,7 @@ namespace MartianGothicHD
                 Shortcut.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName), launcher, dir, ico);
 
             Register(dir, ico);
+            Step("su_step_done", 1f);
             log("Done.");
         }
 
@@ -234,13 +260,19 @@ namespace MartianGothicHD
                 throw new InvalidOperationException(T.Get("err_running"));
             if (!IsInstalled(dir))
                 throw new InvalidOperationException(T.Get("err_nobackup"));
+            if (Game.IsLauncherRunning(dir, 8000))   // started from the launcher: it is closing itself right now
+                throw new InvalidOperationException(T.Get("err_launcher_running"));
 
             var state = IniDoc.Load(Path.Combine(dir, StateIni));
             var backup = Path.Combine(dir, Game.BackupDir);
 
             // 1. Delete all files installed by the patch (and newly added Patch 2.0 files)
+            Step("su_step_remove", 0.1f);
             foreach (var rel in ReadList(dir, FileList))
+            {
                 Delete(Path.Combine(dir, rel));
+                FileUtil.DeleteReplaceLeftovers(Path.Combine(dir, rel));   // from updates of versions before 1.2.0
+            }
             foreach (var rel in ReadList(dir, Patch2FileList))
                 Delete(Path.Combine(dir, rel));
 
@@ -252,8 +284,11 @@ namespace MartianGothicHD
             // 3. Restore backed-up originals
             if (Directory.Exists(backup))
             {
-                foreach (var b in Directory.GetFiles(backup, "*", SearchOption.AllDirectories))
+                var backups = Directory.GetFiles(backup, "*", SearchOption.AllDirectories);
+                int done = 0;
+                foreach (var b in backups)
                 {
+                    Step("su_step_restore", 0.3f + 0.55f * done++ / Math.Max(1, backups.Length));
                     var rel = b.Substring(backup.Length + 1);
                     var target = Path.Combine(dir, rel);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
@@ -293,6 +328,7 @@ namespace MartianGothicHD
             if (RegisteredFor(dir))
                 Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
 
+            Step("su_step_done", 1f);
             log("Uninstalled cleanly.");
         }
 

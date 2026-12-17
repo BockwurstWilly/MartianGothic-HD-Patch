@@ -7,27 +7,11 @@ namespace MartianGothicHD
 {
     static class Program
     {
-        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
-        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-
-        /// <summary>
-        /// Without this Windows renders the launcher at 96 dpi and stretches the bitmap (blurry at 150 / 200 %).
-        /// Per-monitor v2 (Windows 10 1703+): the form handles WM_DPICHANGED itself; older systems: system aware.
-        /// </summary>
-        static void EnableDpiAwareness()
-        {
-            try
-            {
-                if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return;   // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-            }
-            catch (EntryPointNotFoundException) { }
-            try { SetProcessDPIAware(); } catch (EntryPointNotFoundException) { }
-        }
-
         [STAThread]
         static int Main(string[] args)
         {
-            EnableDpiAwareness();
+            // without this Windows renders at 96 dpi and stretches the bitmap (blurry at 150 / 200 %)
+            BladeDpi.Enable();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

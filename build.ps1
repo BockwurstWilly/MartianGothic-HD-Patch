@@ -24,9 +24,10 @@ $commonSources = @(
 ) | ForEach-Object { Join-Path $root $_ }
 
 $launcherSources = $commonSources + (@(
-    "src\launcher\GlyphIcon.cs",
-    "src\launcher\MenuSounds.cs",
-    "src\launcher\Pad.cs",
+    "src\ui\BladeUi.cs",
+    "src\ui\GlyphIcon.cs",
+    "src\ui\MenuSounds.cs",
+    "src\ui\Pad.cs",
     "src\launcher\Updater.cs",
     "src\launcher\LauncherForm.cs",
     "src\launcher\Program.cs"
@@ -105,6 +106,10 @@ Remove-Item $stage -Recurse -Force
 # 4. Build single-file MartianGothicHD_Setup.exe with embedded payload.zip
 $setupOut = Join-Path $outDir "MartianGothicHD_Setup.exe"
 $setupSources = $commonSources + (@(
+    "src\ui\BladeUi.cs",
+    "src\ui\GlyphIcon.cs",
+    "src\ui\MenuSounds.cs",
+    "src\ui\Pad.cs",
     "src\setup\Installer.cs",
     "src\setup\Patch2.cs",
     "src\setup\SetupForm.cs",

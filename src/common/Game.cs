@@ -17,6 +17,36 @@ namespace MartianGothicHD
         public const string BackupDir = @"_HDPatch\backup";
         public const string RegSubKey = @"Software\Martian Gothic";
 
+        /// <summary>
+        /// True if the HD launcher from this folder is still running after waiting up to waitMs (it closes itself when
+        /// it starts the uninstaller or an update). A running launcher EXE cannot be replaced or deleted.
+        /// </summary>
+        public static bool IsLauncherRunning(string dir, int waitMs)
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(waitMs);
+            while (true)
+            {
+                bool running = false;
+                try
+                {
+                    var name = Path.GetFileNameWithoutExtension(LauncherExe);
+                    foreach (var p in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            var path = p.MainModule != null ? p.MainModule.FileName : null;
+                            if (string.IsNullOrEmpty(path) || path.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase))
+                                running = true;
+                        }
+                        catch (Exception) { running = true; }
+                    }
+                }
+                catch (Exception) { }
+                if (!running || DateTime.UtcNow >= until) return running;
+                System.Threading.Thread.Sleep(250);
+            }
+        }
+
         public static bool IsRunning(string dir)
         {
             try

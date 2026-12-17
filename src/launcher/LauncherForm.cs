@@ -13,8 +13,6 @@ using System.Windows.Forms;
 
 namespace MartianGothicHD
 {
-    enum RowKind { Toggle, Choice, Number, Action, Info }
-
     /// <summary>One settings line. Values live in HdSettings, so the Start page and the detail pages share them.</summary>
     sealed class Row
     {
@@ -47,7 +45,11 @@ namespace MartianGothicHD
         // Layout (unscaled, 16:9)
         const int W = 1024, H = 576, S = 36, C = 11, TB = 11, TabTop = 80, TabBot = 400;
         const int HeadH = 72, FootH = 74, RowsTop = 92, RowH = 40, RowGap = 6, SideGap = 20, SideRows = 420;
-        const int EdgePts = 145;
+        readonly BladeCanvas canvas = new BladeCanvas
+        {
+            W = W, H = H, S = S, C = C, TB = TB, TabTop = TabTop, TabBot = TabBot, HeadH = HeadH, FootH = FootH,
+            Logo2b = "HD EDITION  ·  v" + Version.Text,
+        };
 
         readonly string gameDir;
         readonly HdSettings settings;
@@ -80,16 +82,6 @@ namespace MartianGothicHD
         readonly List<Hit> hits = new List<Hit>();
         string shownTip;
 
-        static readonly Color BgSilver = Color.FromArgb(139, 143, 148);
-        // page titles: Segoe UI Semibold (ships with Windows 7+), falls back to Segoe UI Bold
-        static readonly Font TitleFont = MakeTitleFont();
-        static Font MakeTitleFont()
-        {
-            var f = new Font("Segoe UI Semibold", 18f, FontStyle.Regular, GraphicsUnit.Point);
-            if (f.Name != "Segoe UI Semibold") { f.Dispose(); f = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point); }
-            return f;
-        }
-        static readonly Color Accent = Color.FromArgb(100, 200, 232);
 
         public LauncherForm(string gameDir)
         {
@@ -104,11 +96,11 @@ namespace MartianGothicHD
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
-            BackColor = BgSilver;
+            BackColor = BladeCanvas.BgSilver;
             KeyPreview = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-            scale = WindowDpi() / 96f;
+            scale = BladeDpi.WindowDpi(this) / 96f;
             ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
 
             var icoPath = Path.Combine(gameDir, "mg.ico");
@@ -135,34 +127,15 @@ namespace MartianGothicHD
 
         // ------------------------------------------------------------------ DPI
 
-        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
-
-        /// <summary>DPI of the monitor the window is on (per-monitor aware), else the system DPI.</summary>
-        float WindowDpi()
-        {
-            try
-            {
-                uint d = GetDpiForWindow(Handle);
-                if (d > 0) return d;
-            }
-            catch (EntryPointNotFoundException) { }
-            using (var g = CreateGraphics()) return g.DpiX;
-        }
-
-        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-
         protected override void WndProc(ref Message m)
         {
-            const int WM_DPICHANGED = 0x02E0;
-            if (m.Msg == WM_DPICHANGED)
+            // moved to a monitor with another scale: redraw sharp at the new size Windows suggests
+            float s = BladeDpi.HandleDpiChanged(this, ref m);
+            if (s > 0)
             {
-                // moved to a monitor with another scale: redraw sharp at the new size Windows suggests
-                scale = (m.WParam.ToInt64() & 0xFFFF) / 96f;
-                var r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT));
-                Bounds = new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+                scale = s;
                 ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
                 Invalidate();
-                m.Result = IntPtr.Zero;
                 return;
             }
             base.WndProc(ref m);
@@ -322,27 +295,7 @@ namespace MartianGothicHD
             return int.TryParse(digits, out n) ? n : int.MaxValue;
         }
 
-        // ------------------------------------------------------------------ blade geometry
-
-        static float Smooth(float y, float a, float b)
-        {
-            float t = Math.Min(1f, Math.Max(0f, (y - a) / (b - a)));
-            return t * t * (3 - 2 * t);
-        }
-        static float Bend(float y) { float u = (y - H / 2f) / (H / 2f); return 1 - u * u; }
-        static float TabAt(float y) { return Smooth(y, TabTop - 16, TabTop) * (1 - Smooth(y, TabBot, TabBot + 54)); }
-
-        /// <summary>Curved edge, top at x = top; every edge bows like "(" and the tab sticks out by TB in dir.</summary>
-        static PointF[] Edge(float top, int dir, float dx)
-        {
-            var p = new PointF[EdgePts];
-            for (int k = 0; k < EdgePts; k++)
-            {
-                float y = k * H / (float)(EdgePts - 1);
-                p[k] = new PointF(top + C - C * Bend(y) + dir * TB * TabAt(y) - C + dx, y);
-            }
-            return p;
-        }
+        // ------------------------------------------------------------------ blade layout
 
         float TargetEdge(int i)
         {
@@ -350,52 +303,13 @@ namespace MartianGothicHD
             return i == cur ? cur * S - 3 : i > cur ? W - (n - i) * S : (i + 1) * S;
         }
 
-        GraphicsPath RightShape(float edge)
-        {
-            var e = Edge(edge, -1, 0);
-            var path = new GraphicsPath();
-            path.AddLines(e);
-            path.AddLine(e[e.Length - 1], new PointF(W + 2, H));
-            path.AddLine(new PointF(W + 2, H), new PointF(W + 2, 0));
-            path.CloseFigure();
-            return path;
-        }
-
-        static GraphicsPath LeftShape(float edge)
-        {
-            var e = Edge(edge, +1, 0);
-            var path = new GraphicsPath();
-            path.AddLine(new PointF(-2, 0), e[0]);
-            path.AddLines(e);
-            path.AddLine(e[e.Length - 1], new PointF(-2, H));
-            path.CloseFigure();
-            return path;
-        }
-
         // ------------------------------------------------------------------ painting
 
         protected override void OnPaint(PaintEventArgs e)
         {
             hits.Clear();
-            // Draw into a 96-dpi back buffer at the real pixel size: point-sized fonts then keep their 100 % size
-            // and only the one ScaleTransform enlarges everything (the window's own Graphics reports 144 / 192 dpi
-            // and would scale the fonts a second time).
-            int bw = Math.Max(1, ClientSize.Width), bh = Math.Max(1, ClientSize.Height);
-            if (backBuffer == null || backBuffer.Width != bw || backBuffer.Height != bh)
-            {
-                if (backBuffer != null) backBuffer.Dispose();
-                backBuffer = new Bitmap(bw, bh, PixelFormat.Format32bppPArgb);
-                backBuffer.SetResolution(96, 96);
-            }
             renderScale = scale;
-            using (var g = Graphics.FromImage(backBuffer))
-            {
-                g.ScaleTransform(scale, scale);
-                Render(g);
-            }
-            e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
-            e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
-            e.Graphics.DrawImage(backBuffer, new Rectangle(0, 0, bw, bh), new Rectangle(0, 0, bw, bh), GraphicsUnit.Pixel);
+            BladeDpi.Paint(e, this, scale, ref backBuffer, Render);
         }
 
         Bitmap backBuffer;
@@ -405,7 +319,7 @@ namespace MartianGothicHD
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            using (var bg = new SolidBrush(BgSilver)) g.FillRectangle(bg, 0, 0, W, H);
+            using (var bg = new SolidBrush(BladeCanvas.BgSilver)) g.FillRectangle(bg, 0, 0, W, H);
 
             DrawActive(g);
             for (int i = cur - 1; i >= 0; i--) DrawStrip(g, i, true);
@@ -415,180 +329,38 @@ namespace MartianGothicHD
         void DrawStrip(Graphics g, int i, bool left)
         {
             float edge = left ? (i + 1) * S : edgeX[i];
-            using (var path = left ? LeftShape(edge) : RightShape(edge))
-            {
-                float a, b;
-                Color[] cols; float[] pos;
-                if (left)
-                {
-                    a = edge - S - 40; b = edge + TB;
-                    cols = new[] { Rgb(0xa2a6aa), Rgb(0xaeb2b6), Rgb(0xbcbfc3), Rgb(0xa9adb1), Rgb(0x8a8e93) };
-                    pos = new[] { a, edge - S, edge - 16, edge + TB - 5, b };
-                }
-                else
-                {
-                    a = edge - TB; b = edge + S + 40;
-                    cols = new[] { Rgb(0x8a8e93), Rgb(0xa9adb1), Rgb(0xbcbfc3), Rgb(0xaeb2b6), Rgb(0xa2a6aa) };
-                    pos = new[] { a, edge - TB + 5, edge + 16, edge + S, b };
-                }
-                using (var br = new LinearGradientBrush(new PointF(a, 0), new PointF(b, 0), cols[0], cols[4]))
-                {
-                    var blend = new ColorBlend { Colors = cols, Positions = pos.Select(x => Math.Max(0f, Math.Min(1f, (x - a) / (b - a)))).ToArray() };
-                    blend.Positions[0] = 0; blend.Positions[4] = 1;
-                    br.InterpolationColors = blend;
-                    g.FillPath(br, path);
-                }
-                // edge: dark line on the edge, light line just inside
-                int inside = left ? -1 : 1;
-                using (var dark = new Pen(Color.FromArgb(230, 55, 59, 64), 1.8f))
-                using (var light = new Pen(Color.FromArgb(204, 255, 255, 255), 1.1f))
-                {
-                    g.DrawLines(dark, Edge(edge, left ? 1 : -1, inside * 1f));
-                    g.DrawLines(light, Edge(edge, left ? 1 : -1, inside * 3.2f));
-                }
-                int idx = i;
-                hits.Add(new Hit { R = left ? new RectangleF(idx * S, 0, S + TB, H) : new RectangleF(edge - TB, 0, S + TB, H), OnClick = () => SelectPage(idx) });
-            }
-
-            // label, vertical, centred in the tab
-            float yL = TabTop + 80;
-            float cx = left ? edge - S / 2f - C * Bend(yL) + TB : edge - C * Bend(yL) - TB + S / 2f;
-            var label = pages[i].Title.ToLowerInvariant();
-            var f = Theme.Display(12f, FontStyle.Regular);
-            var st = g.Save();
-            g.TranslateTransform(cx, TabTop + 14);
-            g.RotateTransform(90);
-            var sz = g.MeasureString(label, f);
-            using (var shade = new SolidBrush(Color.FromArgb(115, 255, 255, 255)))
-            using (var ink = new SolidBrush(Rgb(0x4b5056)))
-            {
-                g.DrawString(label, f, shade, 0, -sz.Height / 2 + 1);
-                g.DrawString(label, f, ink, 0, -sz.Height / 2);
-            }
-            g.Restore(st);
+            int idx = i;
+            var r = canvas.DrawStrip(g, pages[i].Title, left, edge, i);
+            hits.Add(new Hit { R = r, OnClick = () => SelectPage(idx) });
         }
 
         void DrawActive(Graphics g)
         {
             var p = pages[cur];
             float edge = edgeX[cur];
-            using (var shape = RightShape(edge))
+            using (var shape = canvas.RightShape(edge))
             {
                 var saved = g.Save();
                 g.SetClip(shape);
-
-                // radial blade colour + soft rings
-                float cx = edge + 340, cy = H * 0.46f, rx = 620, ry = 420;
-                using (var rim = new SolidBrush(p.C2)) g.FillRectangle(rim, edge - C - TB, 0, W, H);
-                using (var ell = new GraphicsPath())
-                {
-                    ell.AddEllipse(cx - rx, cy - ry, rx * 2, ry * 2);
-                    using (var pg = new PathGradientBrush(ell))
-                    {
-                        pg.CenterPoint = new PointF(cx, cy);
-                        pg.InterpolationColors = new ColorBlend { Colors = new[] { p.C2, p.C1, p.C0 }, Positions = new[] { 0f, 0.45f, 1f } };
-                        g.FillPath(pg, ell);
-                    }
-                }
-                using (var ring = new SolidBrush(Color.FromArgb(5, 255, 255, 255)))
-                {
-                    for (float r = 0; r < 900; r += 68)
-                    {
-                        using (var rp = new GraphicsPath(FillMode.Alternate))
-                        {
-                            float k = ry / rx;
-                            rp.AddEllipse(cx - r - 34, cy - (r + 34) * k, (r + 34) * 2, (r + 34) * 2 * k);
-                            if (r > 0) rp.AddEllipse(cx - r, cy - r * k, r * 2, r * 2 * k);
-                            g.FillPath(ring, rp);
-                        }
-                    }
-                }
+                canvas.FillBlade(g, edge, p.C0, p.C1, p.C2, 340, 620, 420);
 
                 float cl = edge + 3 + TB + 28;
                 float cw = (W - (pages.Count - 1 - cur) * S - TB - 26) - (cur * S + TB + 28);
-                DrawHeadAndFoot(g, p, edge, cl, cw);
+                bool status = !string.IsNullOrEmpty(statusMessage);
+                var hints = new List<BladeHint>
+                {
+                    new BladeHint { Glyphs = new[] { "lb", "rb" }, Text = T.Get("pad_page"), Act = () => SelectPage(cur < pages.Count - 1 ? cur + 1 : 0) },
+                    new BladeHint { Glyphs = new[] { "y" }, Text = T.Get("pad_apply"), Act = SaveAndApply },
+                    new BladeHint { Glyphs = new[] { "b" }, Text = T.Get("pad_close"), Act = CloseWithSound },
+                    new BladeHint { Glyphs = new[] { "a" }, Text = T.Get("pad_select"), Act = () => ActivateFocused() },
+                };
+                canvas.DrawHeadAndFoot(g, edge, cl, cw, p.Title, status ? statusMessage : T.Get("motto"), status, hints, GlyphKind(),
+                    (r, act) => hits.Add(new Hit { R = r, OnClick = act }));
                 DrawRows(g, p, cl, cw);
                 if (p.Side == "start") DrawStartSide(g, cl + SideRows + SideGap, cl + cw);
                 if (p.Side == "info") DrawInfoSide(g, cl + SideRows + SideGap, cl + cw);
                 g.Restore(saved);
             }
-        }
-
-        void DrawHeadAndFoot(Graphics g, Page p, float edge, float cl, float cw)
-        {
-            float x0 = edge - C - TB;
-            using (var hb = new LinearGradientBrush(new PointF(0, 0), new PointF(0, HeadH), Color.FromArgb(46, 0, 0, 0), Color.FromArgb(13, 0, 0, 0)))
-                g.FillRectangle(hb, x0, 0, W - x0, HeadH);
-            using (var fb = new LinearGradientBrush(new PointF(0, H - FootH), new PointF(0, H), Color.FromArgb(15, 0, 0, 0), Color.FromArgb(66, 0, 0, 0)))
-                g.FillRectangle(fb, x0, H - FootH, W - x0, FootH);
-            using (var line = new Pen(Color.FromArgb(56, 255, 255, 255)))
-            {
-                g.DrawLine(line, x0, HeadH, W, HeadH);
-                g.DrawLine(line, x0, H - FootH, W, H - FootH);
-            }
-
-            // page title
-            DrawShadowText(g, p.Title, TitleFont, Color.White, cl, 18);
-
-            // game logo, letter-spaced, right-aligned above the line
-            float right = cl + cw;
-            var f1 = new Font("Trebuchet MS", 15.75f, FontStyle.Regular, GraphicsUnit.Point);
-            var f2 = Theme.Display(7.5f, FontStyle.Regular);
-            float w1 = SpacedWidth(g, "MARTIAN GOTHIC", f1, 6);
-            using (var glow = new SolidBrush(Color.FromArgb(60, 255, 80, 60)))
-            {
-                foreach (var d in new[] { new PointF(-1, 0), new PointF(1, 0), new PointF(0, -1), new PointF(0, 1) })
-                    DrawSpaced(g, "MARTIAN GOTHIC", f1, glow, right - w1 + d.X, 12 + d.Y, 6);
-            }
-            using (var b1 = new SolidBrush(Rgb(0xffd9c9))) DrawSpaced(g, "MARTIAN GOTHIC", f1, b1, right - w1, 12, 6);
-            f1.Dispose();
-            string part1 = "UNIFICATION  ·  ", part2 = "HD EDITION  ·  v" + Version.Text;
-            float wa = SpacedWidth(g, part1, f2, 4), wb = SpacedWidth(g, part2, f2, 4);
-            using (var b2 = new SolidBrush(Rgb(0xffb39e))) DrawSpaced(g, part1, f2, b2, right - wa - wb, 44, 4);
-            using (var b3 = new SolidBrush(Rgb(0x9fd8ee))) DrawSpaced(g, part2, f2, b3, right - wb, 44, 4);
-
-            // footer: quote (or a status message), button hints, credits
-            float fy = H - 36 - 18;
-            bool status = !string.IsNullOrEmpty(statusMessage);
-            using (var q = new Font("Georgia", 10f, FontStyle.Italic, GraphicsUnit.Point))
-                DrawShadowText(g, status ? statusMessage : T.Get("motto"), status ? Theme.Display(10f, FontStyle.Bold) : q,
-                    status ? Accent : Color.FromArgb(184, 255, 255, 255), cl, fy);
-
-            var k = GlyphKind();
-            var hf = Theme.Display(10.5f, FontStyle.Regular);
-            var items = new[]
-            {
-                new { Glyphs = new[] { "lb", "rb" }, Text = T.Get("pad_page"), Act = (Action)(() => SelectPage(cur < pages.Count - 1 ? cur + 1 : 0)) },
-                new { Glyphs = new[] { "y" }, Text = T.Get("pad_apply"), Act = (Action)SaveAndApply },
-                new { Glyphs = new[] { "b" }, Text = T.Get("pad_close"), Act = (Action)CloseWithSound },
-                new { Glyphs = new[] { "a" }, Text = T.Get("pad_select"), Act = (Action)(() => ActivateFocused()) },
-            };
-            float total = 0;
-            var widths = new List<float>();
-            foreach (var it in items)
-            {
-                float w = 0;
-                foreach (var gl in it.Glyphs) w += GlyphWidth(gl, k) + 4;
-                w += 2 + g.MeasureString(it.Text, hf).Width;
-                widths.Add(w);
-                total += w;
-            }
-            total += 18 * (items.Length - 1);
-            float hx = right - total, hy = H - 34 - 20;
-            for (int i = 0; i < items.Length; i++)
-            {
-                var it = items[i];
-                float x = hx;
-                foreach (var gl in it.Glyphs) x += GlyphIcon.Draw(g, (int)x, (int)hy, gl, k) + 4;
-                DrawShadowText(g, it.Text, hf, Color.White, x + 2, hy - 1);
-                hits.Add(new Hit { R = new RectangleF(hx - 3, hy - 4, widths[i] + 6, 26), OnClick = it.Act });
-                hx += widths[i] + 18;
-            }
-            var cf = Theme.Display(8.5f, FontStyle.Regular);
-            var credits = T.Get("credits");
-            float cwid = g.MeasureString(credits, cf).Width;
-            using (var cb = new SolidBrush(Color.FromArgb(191, 255, 255, 255)))
-                g.DrawString(credits, cf, cb, right - cwid + 2, H - 9 - 16);
         }
 
         void DrawRows(Graphics g, Page p, float cl, float cw)
@@ -642,7 +414,7 @@ namespace MartianGothicHD
                         for (int i = 0; i < n; i++)
                             pills[i] = DrawRow(bg, p, i, new RectangleF(0, i * (RowH + RowGap), rowW, RowH));
                     }
-                    FadeEdges(bmp, rs, pad, p.Scroll > 1, p.Scroll + avail < total - 1);
+                    BladeCanvas.FadeEdges(bmp, rs, pad, p.Scroll > 1, p.Scroll + avail < total - 1);
                     g.DrawImage(bmp, new RectangleF(cl - pad, RowsTop - pad, bw, bh));
                 }
                 // hit areas for the visible part of each row (list coordinates -> window)
@@ -660,10 +432,10 @@ namespace MartianGothicHD
                 using (var track = new SolidBrush(Color.FromArgb(46, 0, 0, 0)))
                 using (var thumb = new SolidBrush(Color.FromArgb(115, 255, 255, 255)))
                 {
-                    FillRound(g, track, new RectangleF(tx, RowsTop, 6, avail), 3);
+                    BladeCanvas.FillRound(g, track, new RectangleF(tx, RowsTop, 6, avail), 3);
                     float th = Math.Max(30, avail * avail / total);
                     float ty = RowsTop + (avail - th) * p.Scroll / (total - avail);
-                    FillRound(g, thumb, new RectangleF(tx, ty, 6, th), 3);
+                    BladeCanvas.FillRound(g, thumb, new RectangleF(tx, ty, 6, th), 3);
                 }
                 wheelPage = p;
             }
@@ -696,63 +468,9 @@ namespace MartianGothicHD
         RectangleF DrawRow(Graphics g, Page p, int i, RectangleF r)
         {
             var row = p.Rows[i];
-            bool foc = i == focus;
-            if (foc)
-            {
-                using (var glow = new SolidBrush(Color.FromArgb(90, 255, 255, 255)))
-                    FillRound(g, glow, RectangleF.Inflate(r, 2, 2), 10);
-                using (var br = new LinearGradientBrush(new PointF(0, r.Top), new PointF(0, r.Bottom), Color.White, Rgb(0xf3f4f6)))
-                {
-                    br.InterpolationColors = new ColorBlend { Colors = new[] { Color.White, Rgb(0xeef0f2), Rgb(0xdde0e4), Rgb(0xf3f4f6) }, Positions = new[] { 0f, 0.5f, 0.51f, 1f } };
-                    FillRound(g, br, r, 8);
-                }
-            }
-            else
-            {
-                using (var br = new LinearGradientBrush(new PointF(0, r.Top), new PointF(0, r.Bottom), Color.White, Color.White))
-                {
-                    br.InterpolationColors = new ColorBlend
-                    {
-                        Colors = new[] { Color.FromArgb(66, 255, 255, 255), Color.FromArgb(26, 255, 255, 255), Color.FromArgb(15, 0, 0, 0), Color.FromArgb(15, 255, 255, 255) },
-                        Positions = new[] { 0f, 0.5f, 0.51f, 1f },
-                    };
-                    FillRound(g, br, r, 8);
-                }
-                using (var pen = new Pen(Color.FromArgb(97, 255, 255, 255)))
-                    DrawRound(g, pen, r, 8);
-            }
-
-            var lf = Theme.Display(11f, FontStyle.Regular);
-            var labelColor = foc ? Rgb(0x1d2329) : Color.White;
-
-            // value pill
-            string val = row.Value != null ? row.Value() : "";
-            if (row.Kind == RowKind.Choice || row.Kind == RowKind.Number) val = "‹  " + val + "  ›";
-            var vf = Theme.Display(9.75f, FontStyle.Regular);
-            float vw = Math.Max(34, g.MeasureString(val, vf).Width + 18);
-            var pill = new RectangleF(r.Right - 12 - vw, r.Top + (RowH - 24) / 2f, vw, 24);
-            bool on = row.Kind == RowKind.Toggle && row.IsOn();
-            Color pc = foc ? (on ? Rgb(0x1f7fa8) : Rgb(0x2d343c)) : (on ? Color.FromArgb(89, 140, 220, 255) : Color.FromArgb(71, 0, 0, 0));
-            if (row.Kind == RowKind.Info) pc = foc ? Rgb(0x2d343c) : Color.FromArgb(50, 0, 0, 0);
-            using (var pb = new SolidBrush(pc)) FillRound(g, pb, pill, 11);
-            using (var tb = new SolidBrush(Color.White))
-            {
-                var vs = g.MeasureString(val, vf);
-                g.DrawString(val, vf, tb, pill.Left + (pill.Width - vs.Width) / 2, pill.Top + (pill.Height - vs.Height) / 2);
-            }
-
-            // label, cut with "…" if it would run into the pill
-            var lr = new RectangleF(r.Left + 14, r.Top, pill.Left - r.Left - 24, r.Height);
-            using (var fmt = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
-            {
-                if (!foc)
-                    using (var sh = new SolidBrush(Color.FromArgb(89, 0, 0, 0)))
-                        g.DrawString(row.Label, lf, sh, new RectangleF(lr.X, lr.Y + 1, lr.Width, lr.Height), fmt);
-                using (var lb = new SolidBrush(labelColor)) g.DrawString(row.Label, lf, lb, lr, fmt);
-            }
-            return pill;
+            return BladeCanvas.DrawRow(g, r, row.Label, row.Value != null ? row.Value() : "", row.Kind,
+                row.Kind == RowKind.Toggle && row.IsOn(), i == focus);
         }
-
         /// <summary>Click on a row: focus it and act; on the left half of a value pill step back instead.</summary>
         void AddRowHits(Page p, int i, RectangleF r, RectangleF pill)
         {
@@ -795,7 +513,7 @@ namespace MartianGothicHD
             float pathW = cw - (13 + wFound) - wPad - wVer - gap * 2;
 
             float x = cl;
-            DrawDot(g, x, y, dot);
+            BladeCanvas.DrawDot(g, x, y, dot);
             using (var b = new SolidBrush(dim)) g.DrawString(found, f, b, x + 13, y);
             x += 13 + wFound;
             // game folder: shortened in the middle (drive\first\…\last), full path as tooltip
@@ -809,53 +527,25 @@ namespace MartianGothicHD
             hits.Add(new Hit { R = rect, Hand = false, Tip = T.Get("st_folder") + " " + gameDir });
             x += rect.Width + gap;
 
-            DrawDot(g, x, y, activePadKind == PadKind.None ? off : dot);
+            BladeCanvas.DrawDot(g, x, y, activePadKind == PadKind.None ? off : dot);
             using (var b = new SolidBrush(dim)) g.DrawString(pad, f, b, x + 13, y);
             x += wPad + gap;
-            DrawDot(g, x, y, pendingUpdate != null ? Color.FromArgb(220, Accent) : dot);
+            BladeCanvas.DrawDot(g, x, y, pendingUpdate != null ? Color.FromArgb(220, BladeCanvas.Accent) : dot);
             using (var b = new SolidBrush(dim)) g.DrawString(ver, f, b, x + 13, y);
             if (pendingUpdate != null)
                 hits.Add(new Hit { R = new RectangleF(x, y - 2, wVer, 20), OnClick = () => SelectPage(pages.Count - 1) });
         }
 
-        static void DrawDot(Graphics g, float x, float y, Color c)
-        {
-            using (var b = new SolidBrush(c)) g.FillEllipse(b, x, y + 5.5f, 6, 6);
-        }
-
         void DrawStartSide(Graphics g, float x, float right)
         {
             var r = new RectangleF(x, RowsTop, right - x, 52);
-            using (var br = new LinearGradientBrush(new PointF(0, r.Top), new PointF(0, r.Bottom), Color.White, Rgb(0xf1f2f4)))
-            {
-                br.InterpolationColors = new ColorBlend { Colors = new[] { Color.White, Rgb(0xeef0f2), Rgb(0xd8dce1), Rgb(0xf1f2f4) }, Positions = new[] { 0f, 0.5f, 0.51f, 1f } };
-                FillRound(g, br, r, 26);
-            }
-            using (var pen = new Pen(Color.White)) DrawRound(g, pen, r, 26);
-            var f = Theme.Display(13f, FontStyle.Regular);
-            string play = T.Get("btn_play");
-            float tw = SpacedWidth(g, play, f, 2);
-            int gw = GlyphWidth("start", GlyphKind());
-            float total = gw + 10 + tw;
-            float sx = r.Left + (r.Width - total) / 2;
-            GlyphIcon.Draw(g, (int)sx, (int)(r.Top + 16), "start", GlyphKind());
-            using (var b = new SolidBrush(Rgb(0x22282e))) DrawSpaced(g, play, f, b, sx + gw + 10, r.Top + 14, 2);
+            BladeCanvas.DrawBigButton(g, r, "start", T.Get("btn_play"), GlyphKind());
             hits.Add(new Hit { R = r, OnClick = PlayNow });
         }
-
         void DrawInfoSide(Graphics g, float x, float right)
         {
             var r = new RectangleF(x, RowsTop, right - x, 66);
-            using (var br = new LinearGradientBrush(new PointF(0, r.Top), new PointF(0, r.Bottom), Color.White, Color.White))
-            {
-                br.InterpolationColors = new ColorBlend
-                {
-                    Colors = new[] { Color.FromArgb(51, 255, 255, 255), Color.FromArgb(20, 255, 255, 255), Color.FromArgb(15, 0, 0, 0), Color.FromArgb(13, 255, 255, 255) },
-                    Positions = new[] { 0f, 0.5f, 0.51f, 1f },
-                };
-                FillRound(g, br, r, 10);
-            }
-            using (var pen = new Pen(Color.FromArgb(89, 255, 255, 255))) DrawRound(g, pen, r, 10);
+            BladeCanvas.DrawGlass(g, r, 10);
             var logo = new RectangleF(r.Left + 9, r.Top + 9, 48, 48);
             if (labsLogo != null)
             {
@@ -873,95 +563,10 @@ namespace MartianGothicHD
             using (var fmt = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
             {
                 using (var b = new SolidBrush(Color.White)) g.DrawString("BockwurstWilly Labs", Theme.Display(10.5f, FontStyle.Regular), b, tr, fmt);
-                using (var b = new SolidBrush(Rgb(0xcfe6f2))) g.DrawString("bockwurstwilly.github.io", Theme.Display(9f, FontStyle.Regular), b,
+                using (var b = new SolidBrush(BladeCanvas.Rgb(0xcfe6f2))) g.DrawString("bockwurstwilly.github.io", Theme.Display(9f, FontStyle.Regular), b,
                     new RectangleF(tr.X, tr.Y + 21, tr.Width, 18), fmt);
             }
             hits.Add(new Hit { R = r, OnClick = () => Updater.OpenPage("https://bockwurstwilly.github.io/"), Tip = "https://bockwurstwilly.github.io/" });
-        }
-
-        // ------------------------------------------------------------------ drawing helpers
-
-        static Color Rgb(int v) { return Color.FromArgb((v >> 16) & 255, (v >> 8) & 255, v & 255); }
-
-        static GraphicsPath Round(RectangleF r, float rad)
-        {
-            rad = Math.Min(rad, Math.Min(r.Width, r.Height) / 2);
-            var p = new GraphicsPath();
-            float d = rad * 2;
-            p.AddArc(r.Left, r.Top, d, d, 180, 90);
-            p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
-        }
-        static void FillRound(Graphics g, Brush b, RectangleF r, float rad) { using (var p = Round(r, rad)) g.FillPath(b, p); }
-        static void DrawRound(Graphics g, Pen pen, RectangleF r, float rad) { using (var p = Round(r, rad)) g.DrawPath(pen, p); }
-
-        static void DrawShadowText(Graphics g, string text, Font f, Color c, float x, float y)
-        {
-            using (var sh = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.DrawString(text, f, sh, x, y + 1);
-            using (var b = new SolidBrush(c)) g.DrawString(text, f, b, x, y);
-        }
-
-        static float SpacedWidth(Graphics g, string text, Font f, float spacing)
-        {
-            float w = 0;
-            foreach (var ch in text) w += CharWidth(g, ch, f) + spacing;
-            return w - spacing;
-        }
-
-        static void DrawSpaced(Graphics g, string text, Font f, Brush b, float x, float y, float spacing)
-        {
-            foreach (var ch in text)
-            {
-                g.DrawString(ch.ToString(), f, b, x, y, StringFormat.GenericTypographic);
-                x += CharWidth(g, ch, f) + spacing;
-            }
-        }
-
-        static float CharWidth(Graphics g, char ch, Font f)
-        {
-            if (ch == ' ') return g.MeasureString("a a", f, 100, StringFormat.GenericTypographic).Width - g.MeasureString("aa", f, 100, StringFormat.GenericTypographic).Width;
-            return g.MeasureString(ch.ToString(), f, 100, StringFormat.GenericTypographic).Width;
-        }
-
-        static int GlyphWidth(string key, PadKind k)
-        {
-            using (var bmp = new Bitmap(1, 1))
-            {
-                bmp.SetResolution(96, 96);
-                using (var g = Graphics.FromImage(bmp))
-                    return GlyphIcon.Draw(g, -100, -100, key, k);
-            }
-        }
-
-        /// <summary>Soft fade at the top / bottom of a scrolled list, so rows slide in and out.</summary>
-        static void FadeEdges(Bitmap bmp, float rs, int padUnscaled, bool top, bool bottom)
-        {
-            if (!top && !bottom) return;
-            int Z = (int)Math.Round(22 * rs);
-            int pad = (int)Math.Round(padUnscaled * rs);
-            var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
-            try
-            {
-                var row = new byte[data.Stride];
-                for (int y = 0; y < bmp.Height; y++)
-                {
-                    float a = 1f;
-                    int yy = y - pad;
-                    if (top && yy < Z) a = Math.Max(0, yy) / (float)Z;
-                    if (bottom && yy > bmp.Height - 2 * pad - Z) a = Math.Min(a, Math.Max(0, bmp.Height - 2 * pad - yy) / (float)Z);
-                    if (top && y < pad) a = 0;
-                    if (bottom && y >= bmp.Height - pad) a = 0;
-                    if (a >= 1f) continue;
-                    var ptr = data.Scan0 + y * data.Stride;
-                    Marshal.Copy(ptr, row, 0, data.Stride);
-                    for (int i = 0; i < bmp.Width * 4; i++) row[i] = (byte)(row[i] * a);   // premultiplied: scale all channels
-                    Marshal.Copy(row, 0, ptr, data.Stride);
-                }
-            }
-            finally { bmp.UnlockBits(data); }
         }
 
         // ------------------------------------------------------------------ navigation
