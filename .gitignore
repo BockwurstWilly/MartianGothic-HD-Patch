@@ -1,0 +1,25 @@
+# Arbeitsnotizen & Entstehungsmaterial (öffentliches Repo bleibt steril)
+STAND.md
+docs/NOTES.md
+docs/RECON.md
+docs/original-hashes.txt
+docs/mockups/
+
+# Spieldateien, CD-Images, Testkopien (niemals ins Repo!)
+testgame/
+_cd_extract/
+_cd_files/
+*.bin
+*.cue
+*.iso
+*.7z
+
+# Build-Ausgaben & lokale Werkzeuge (tools/ mit Skripten gehört dagegen ins Repo)
+out/
+Werkzeuge/
+payload/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.log

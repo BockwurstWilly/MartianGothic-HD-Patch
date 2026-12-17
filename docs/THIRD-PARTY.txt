@@ -1,0 +1,16 @@
+Martian Gothic: Unification – HD Patch & Launcher v1.1.0
+Third-Party Components & Licences
+=========================================================
+
+1. Martian Gothic: Unification HD Patch & Launcher
+   Author:  BockwurstWilly (using Generative AI)
+   Licence: PolyForm Noncommercial 1.0.0
+   https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+2. dgVoodoo 2 (v2.87.6 – DDraw.dll, D3DImm.dll)
+   Author:  Dege
+   Website: https://github.com/dege-diosg/dgVoodoo2
+   Licence: Freeware (see dgVoodoo2 package terms)
+
+Martian Gothic: Unification is copyright of its respective rights holders.
+No original game files or assets are included in this package.
