@@ -62,6 +62,19 @@ namespace MartianGothicHD
                 if (a.StartsWith("/scale=", StringComparison.OrdinalIgnoreCase) &&
                     float.TryParse(a.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sc))
                     form.SnapshotScale = Math.Max(0.5f, Math.Min(4f, sc));
+                if (a.StartsWith("/bench=", StringComparison.OrdinalIgnoreCase))
+                {
+                    // test switch: time per frame while the blades slide (old full render vs. prepared pictures), at 100 % and 200 %
+                    var file = a.Substring(7).Trim('"');
+                    form.Opacity = 0;
+                    form.ShowInTaskbar = false;
+                    form.Shown += (o, e) => form.BeginInvoke(new Action(() =>
+                    {
+                        float big = form.SnapshotScale > 1 ? form.SnapshotScale : 2f;
+                        File.WriteAllLines(file, new[] { form.Bench(1f, false), form.Bench(1f, true), form.Bench(big, false), form.Bench(big, true) });
+                        form.Close();
+                    }));
+                }
                 if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase))
                 {
                     var folder = a.Substring(10).Trim('"');

@@ -336,14 +336,171 @@ namespace MartianGothicHD
         {
             float edge = left ? (i + 1) * S : edgeX[i];
             int idx = i;
-            var r = canvas.DrawStrip(g, pages[i].Title, left, edge, i);
+            RectangleF r;
+            if (sliding && !snapshotMode && !slideCacheOff) r = DrawStripCached(g, i, left, edge);
+            else r = canvas.DrawStrip(g, pages[i].Title, left, edge, i);
             hits.Add(new Hit { R = r, OnClick = () => SelectPage(idx) });
+        }
+
+        // While sliding the strips are drawn from prepared pictures too: a strip only shifts sideways with its edge, so one
+        // picture of its visible band per strip and side is enough (gradients and rotated text cost ~7 ms per frame at 200 %).
+        readonly Dictionary<int, Bitmap> stripCache = new Dictionary<int, Bitmap>();
+        float stripScale;
+
+        /// <summary>Quiet time: prepare one missing strip picture (all strips, both sides), so no slide starts with a hitch.</summary>
+        void PrepareOneStrip()
+        {
+            for (int i = 0; i < pages.Count; i++)
+                foreach (var left in new[] { true, false })
+                    if (!stripCache.ContainsKey(i * 2 + (left ? 1 : 0))) { StripPicture(i, left); return; }
+        }
+
+        RectangleF DrawStripCached(Graphics g, int i, bool left, float edge)
+        {
+            float m = C + TB + 6;
+            float e0 = left ? S + m : m;   // the edge inside the picture; the band starts at 0
+            var bmp = StripPicture(i, left);
+            int pw = bmp.Width, ph = bmp.Height;
+            // whole device pixels, so the strip stays sharp while it moves
+            float x = (float)Math.Round((edge - e0) * renderScale) / renderScale;
+            var st = g.Save();
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.CompositingQuality = CompositingQuality.HighSpeed;
+            g.DrawImage(bmp, new RectangleF(x, 0, pw / renderScale, H), new RectangleF(0, 0, pw, ph), GraphicsUnit.Pixel);
+            g.Restore(st);
+            return left ? new RectangleF(i * S, 0, S + TB, H) : new RectangleF(edge - TB, 0, S + TB, H);
+        }
+
+        Bitmap StripPicture(int i, bool left)
+        {
+            float m = C + TB + 6, bandW = S + 2 * m;
+            float e0 = left ? S + m : m;
+            int pw = (int)Math.Ceiling(bandW * renderScale), ph = (int)Math.Round(H * renderScale);
+            if (stripScale != renderScale)
+            {
+                foreach (var b in stripCache.Values) b.Dispose();
+                stripCache.Clear();
+                stripScale = renderScale;
+            }
+            int key = i * 2 + (left ? 1 : 0);
+            Bitmap bmp;
+            if (!stripCache.TryGetValue(key, out bmp))
+            {
+                bmp = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+                bmp.SetResolution(96, 96);
+                using (var sg = Graphics.FromImage(bmp))
+                {
+                    sg.SmoothingMode = SmoothingMode.AntiAlias;
+                    sg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    sg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    sg.ScaleTransform(renderScale, renderScale);
+                    canvas.DrawStrip(sg, pages[i].Title, left, e0, i);
+                }
+                stripCache[key] = bmp;
+            }
+            return bmp;
+        }
+
+        // While a blade slides its content does not change, it only moves: it is drawn once into a bitmap (at its final
+        // place, real pixel size) and then just shifted. A full render at 200 % takes ~80-160 ms - far more than the 15 ms
+        // animation step, which made the sliding stutter. After the slide the blade is drawn normally again.
+        // The neighbours' pictures are prepared ahead in quiet time, so the first frame of a slide has no hitch either.
+        bool sliding;
+        bool slideCacheOff;   // /bench only: measure the old full render per frame
+        readonly Dictionary<int, Bitmap> slideCache = new Dictionary<int, Bitmap>();
+        float slideScale;
+        DateTime lastChange = DateTime.UtcNow;
+
+        /// <summary>Something on the pages changed (value, focus, status, controller, update): prepared pictures are outdated.</summary>
+        void DropSlideCache()
+        {
+            lastChange = DateTime.UtcNow;
+            foreach (var b in slideCache.Values) b.Dispose();
+            slideCache.Clear();
+        }
+
+        /// <summary>Draws page i (focus on its first row, as after LB/RB) at its final place into a bitmap at real pixel size.</summary>
+        Bitmap BuildSlideCache(int i)
+        {
+            int pw = (int)Math.Round(W * renderScale), ph = (int)Math.Round(H * renderScale);
+            int keepCur = cur, keepFocus = focus;
+            var keepHits = new List<Hit>(hits);
+            // a new bitmap carries the screen DPI: set 96 and always draw it with explicit rectangles
+            var bmp = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+            bmp.SetResolution(96, 96);
+            try
+            {
+                cur = i;
+                if (i != keepCur) focus = 0;
+                using (var cg = Graphics.FromImage(bmp))
+                {
+                    cg.SmoothingMode = SmoothingMode.AntiAlias;
+                    cg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    cg.ScaleTransform(renderScale, renderScale);
+                    DrawActiveAt(cg, TargetEdge(i));
+                }
+            }
+            finally
+            {
+                cur = keepCur;
+                focus = keepFocus;
+                hits.Clear();
+                hits.AddRange(keepHits);
+            }
+            return bmp;
+        }
+
+        /// <summary>Quiet time (0.4 s without changes): prepare the picture of a page next to the current one.</summary>
+        void PrepareNeighbours()
+        {
+            if (sliding || snapshotMode || IsDisposed || !Visible || Opacity == 0 || Form.ActiveForm != this) return;
+            if ((DateTime.UtcNow - lastChange).TotalMilliseconds < 400) return;
+            if (slideScale != scale) { DropSlideCache(); slideScale = scale; }
+            float keep = renderScale;
+            renderScale = scale;
+            foreach (var i in new[] { cur + 1, cur - 1 })
+            {
+                if (i < 0 || i >= pages.Count || slideCache.ContainsKey(i)) continue;
+                slideCache[i] = BuildSlideCache(i);
+                renderScale = keep;
+                return;   // one per call, the window stays responsive
+            }
+            PrepareOneStrip();
+            renderScale = keep;
         }
 
         void DrawActive(Graphics g)
         {
+            float target = TargetEdge(cur);
+            if (sliding && !snapshotMode && !slideCacheOff && edgeX[cur] >= target)
+            {
+                int pw = (int)Math.Round(W * renderScale), ph = (int)Math.Round(H * renderScale);
+                if (slideScale != renderScale) { DropSlideCache(); slideScale = renderScale; }
+                Bitmap cache;
+                if (!slideCache.TryGetValue(cur, out cache) || cache.Width != pw || cache.Height != ph)
+                    slideCache[cur] = cache = BuildSlideCache(cur);
+                // whole device pixels, so the picture stays sharp while it moves. No clip path needed: the picture already
+                // has the blade's shape (transparent outside), shifted by dx it matches the shape at the current edge.
+                float dx = (float)Math.Round((edgeX[cur] - target) * renderScale) / renderScale;
+                var st = g.Save();
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.CompositingQuality = CompositingQuality.HighSpeed;
+                // only the blade's part of the picture (left of it everything is transparent)
+                int sx = Math.Max(0, (int)Math.Floor((target - C - TB - 2) * renderScale));
+                float lx = sx / renderScale;
+                g.DrawImage(cache, new RectangleF(lx + dx, 0, W - lx, H), new RectangleF(sx, 0, pw - sx, ph), GraphicsUnit.Pixel);
+                g.Restore(st);
+                return;
+            }
+            DrawActiveAt(g, edgeX[cur]);
+        }
+
+        void DrawActiveAt(Graphics g, float edge)
+        {
             var p = pages[cur];
-            float edge = edgeX[cur];
             using (var shape = canvas.RightShape(edge))
             {
                 var saved = g.Save();
@@ -582,6 +739,8 @@ namespace MartianGothicHD
             idx = Math.Max(0, Math.Min(pages.Count - 1, idx));
             if (idx == cur) return;
             int old = cur;
+            Bitmap leaving;
+            if (slideCache.TryGetValue(old, out leaving)) { leaving.Dispose(); slideCache.Remove(old); }   // its focus row is reset
             cur = idx;
             focus = 0;
             // blades that change sides jump, the one sliding in or out animates
@@ -591,8 +750,9 @@ namespace MartianGothicHD
                 else if (i == cur && old > cur) edgeX[i] = TargetEdge(i);
             }
             sounds.Play("page");
+            lastChange = DateTime.UtcNow;
             if (snapshotMode) { for (int i = 0; i < pages.Count; i++) edgeX[i] = TargetEdge(i); }
-            else animTimer.Start();
+            else { sliding = true; animTimer.Start(); }
             Invalidate();
         }
 
@@ -606,7 +766,7 @@ namespace MartianGothicHD
                 if (Math.Abs(d) < 0.6f) edgeX[i] = t;
                 else { edgeX[i] += d * 0.3f; moving = true; }
             }
-            if (!moving) animTimer.Stop();
+            if (!moving) { animTimer.Stop(); sliding = false; }
             Invalidate();
         }
 
@@ -620,6 +780,7 @@ namespace MartianGothicHD
 
         void ChangeFocused(int d)
         {
+            DropSlideCache();
             var rows = pages[cur].Rows;
             if (focus >= rows.Count) return;
             var row = rows[focus];
@@ -631,6 +792,7 @@ namespace MartianGothicHD
 
         void ActivateFocused()
         {
+            DropSlideCache();
             var rows = pages[cur].Rows;
             if (focus >= rows.Count) return;
             var row = rows[focus];
@@ -648,6 +810,7 @@ namespace MartianGothicHD
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            lastChange = DateTime.UtcNow;
             switch (keyData)
             {
                 case Keys.Up: MoveFocus(-1); return true;
@@ -713,6 +876,7 @@ namespace MartianGothicHD
             if (statusMessage != null && DateTime.UtcNow >= statusUntil)
             {
                 statusMessage = null;
+                DropSlideCache();
                 Invalidate();
             }
 
@@ -720,6 +884,7 @@ namespace MartianGothicHD
             if (pads.Kind != activePadKind)
             {
                 activePadKind = pads.Kind;
+                DropSlideCache();
                 Invalidate();
             }
             if (Form.ActiveForm != this)
@@ -748,6 +913,8 @@ namespace MartianGothicHD
             if (moveY) MoveFocus(ay);
             if (moveX) ChangeFocused(ax);
             if ((pressed & Pads.A) != 0) ActivateFocused();
+            if (pressed != 0 || moveX || moveY) lastChange = DateTime.UtcNow;
+            PrepareNeighbours();
         }
 
         PadKind GlyphKind()
@@ -761,6 +928,7 @@ namespace MartianGothicHD
 
         void ShowStatus(string msg)
         {
+            DropSlideCache();
             statusMessage = msg;
             statusUntil = DateTime.UtcNow.AddSeconds(4);
             Invalidate();
@@ -823,6 +991,7 @@ namespace MartianGothicHD
                     return;
                 var info = pendingUpdate;
                 updateBusy = true;
+                DropSlideCache();
                 updateText = T.Get("i_upd_downloading");
                 Invalidate();
                 ThreadPool.QueueUserWorkItem(_ =>
@@ -840,6 +1009,7 @@ namespace MartianGothicHD
                     {
                         RunOnUi(() =>
                         {
+                            DropSlideCache();
                             updateBusy = false;
                             updateText = T.Get("i_upd_err");
                             Invalidate();
@@ -864,6 +1034,7 @@ namespace MartianGothicHD
         void CheckUpdatesAsync(bool silent)
         {
             updateBusy = true;
+            DropSlideCache();
             updateText = T.Get("i_upd_checking");
             Invalidate();
             ThreadPool.QueueUserWorkItem(_ =>
@@ -873,6 +1044,7 @@ namespace MartianGothicHD
                     var info = Updater.Check();
                     RunOnUi(() =>
                     {
+                        DropSlideCache();
                         updateBusy = false;
                         updateChecked = true;
                         pendingUpdate = info;
@@ -889,12 +1061,82 @@ namespace MartianGothicHD
                 {
                     RunOnUi(() =>
                     {
+                        DropSlideCache();
                         updateBusy = false;
                         updateText = silent ? T.Get("btn_check_upd") : T.Get("i_upd_err");
                         Invalidate();
                     });
                 }
             });
+        }
+
+        // ------------------------------------------------------------------ /bench
+
+        /// <summary>
+        /// Test switch: slides through every page like LB/RB and back, renders each animation frame off screen at the
+        /// given scale (as the window would) and returns the time per frame. The window timer steps every 15 ms.
+        /// cached = false measures the old way (full render per frame) for comparison.
+        /// </summary>
+        public string Bench(float s, bool cached)
+        {
+            renderScale = s;
+            sounds.Enabled = false;
+            padTimer.Stop();
+            slideCacheOff = !cached;
+            DropSlideCache();
+            var times = new List<double>();
+            var sw = new Stopwatch();
+            int start = cur;
+            using (var bmp = new Bitmap((int)Math.Round(W * s), (int)Math.Round(H * s), PixelFormat.Format32bppPArgb))
+            {
+                bmp.SetResolution(96, 96);
+                var order = Enumerable.Range(1, pages.Count - 1).Concat(Enumerable.Range(0, pages.Count - 1).Reverse()).ToList();
+                foreach (var target in order)
+                {
+                    int old = cur;
+                    if (cached)
+                    {
+                        // what the quiet-time handler does while the user looks at a page (not timed)
+                        if (slideScale != renderScale) { DropSlideCache(); slideScale = renderScale; }
+                        foreach (var i in new[] { old + 1, old - 1 })
+                            if (i >= 0 && i < pages.Count && !slideCache.ContainsKey(i)) slideCache[i] = BuildSlideCache(i);
+                        for (int k = 0; k < pages.Count * 2; k++) PrepareOneStrip();
+                    }
+                    Bitmap leaving;
+                    if (slideCache.TryGetValue(old, out leaving)) { leaving.Dispose(); slideCache.Remove(old); }
+                    cur = target;
+                    focus = 0;
+                    for (int i = 0; i < pages.Count; i++)
+                        if (i < cur || (i == cur && old > cur)) edgeX[i] = TargetEdge(i);
+                    sliding = true;
+                    for (int frame = 0; frame < 60; frame++)
+                    {
+                        bool moving = false;
+                        for (int i = 0; i < pages.Count; i++)
+                        {
+                            float d = TargetEdge(i) - edgeX[i];
+                            if (Math.Abs(d) < 0.6f) edgeX[i] = TargetEdge(i); else { edgeX[i] += d * 0.3f; moving = true; }
+                        }
+                        sw.Restart();
+                        using (var g = Graphics.FromImage(bmp))
+                        {
+                            hits.Clear();
+                            g.ScaleTransform(s, s);
+                            Render(g);
+                        }
+                        sw.Stop();
+                        times.Add(sw.Elapsed.TotalMilliseconds);
+                        if (!moving) { sliding = false; break; }
+                    }
+                }
+            }
+            slideCacheOff = false;
+            DropSlideCache();
+            cur = start;
+            times.Sort();
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "scale {0}, {1}: {2} frames, median {3:0.0} ms, 90 % {4:0.0} ms, max {5:0.0} ms (timer 15 ms)",
+                s, cached ? "prepared pictures" : "full render", times.Count, times[times.Count / 2], times[times.Count * 9 / 10], times[times.Count - 1]);
         }
 
         // ------------------------------------------------------------------ /snapshot
@@ -943,6 +1185,9 @@ namespace MartianGothicHD
                 sounds.Dispose();
                 tip.Dispose();
                 if (labsLogo != null) labsLogo.Dispose();
+                DropSlideCache();
+                foreach (var b in stripCache.Values) b.Dispose();
+                stripCache.Clear();
                 if (backBuffer != null) backBuffer.Dispose();
             }
             base.Dispose(disposing);

@@ -8,7 +8,7 @@ $outDir = Join-Path $root "out"
 $relDir = Join-Path $outDir "release"
 New-Item -ItemType Directory -Force -Path $outDir, $relDir | Out-Null
 
-$version = "1.3.1"
+$version = "1.3.2"
 $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
 
