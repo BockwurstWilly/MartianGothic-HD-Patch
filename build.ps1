@@ -8,7 +8,7 @@ $outDir = Join-Path $root "out"
 $relDir = Join-Path $outDir "release"
 New-Item -ItemType Directory -Force -Path $outDir, $relDir | Out-Null
 
-$version = "1.1.0"
+$version = "1.2.0"
 $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
 
@@ -24,8 +24,8 @@ $commonSources = @(
 ) | ForEach-Object { Join-Path $root $_ }
 
 $launcherSources = $commonSources + (@(
-    "src\launcher\Banner.cs",
     "src\launcher\GlyphIcon.cs",
+    "src\launcher\MenuSounds.cs",
     "src\launcher\Pad.cs",
     "src\launcher\Updater.cs",
     "src\launcher\LauncherForm.cs",
@@ -47,7 +47,9 @@ $cscCommon = @(
 if ($Dev) { $cscCommon += "/define:DEBUG" }
 
 Write-Host "Building MartianGothicHD_Launcher.exe ..."
-& $csc @cscCommon "/r:System.Web.Extensions.dll" "/out:$launcherOut" @launcherSources
+& $csc @cscCommon "/r:System.Web.Extensions.dll" `
+    "/resource:$(Join-Path $root "src\launcher\res\labs.png"),labs.png" `
+    "/out:$launcherOut" @launcherSources
 if ($LASTEXITCODE -ne 0) { throw "Launcher build failed ($LASTEXITCODE)" }
 Write-Host "OK: $launcherOut"
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -6,7 +6,7 @@ namespace MartianGothicHD
 {
     static class Version
     {
-        public const string Text = "1.1.0";
+        public const string Text = "1.2.0";
     }
 
     static class T
@@ -134,7 +134,16 @@ namespace MartianGothicHD
             // Info
             { "i_patch", "Martian Gothic HD von BockwurstWilly – Vollbild, HD-3D, Audio- & Save-Fixes, Controller" },
             { "i_thirdparty", "dgVoodoo 2 von Dege (Freeware)" },
-            { "i_upd_auto", "Einmal am Tag nach Updates suchen" },
+            { "i_upd_auto", "Beim Start nach Updates suchen" },
+            { "i_license", "Lizenz: PolyForm Noncommercial 1.0.0" },
+            { "s_sounds", "Menütöne" },
+            { "act_open", "Öffnen" },
+            { "act_uninstall", "Entfernen …" },
+            { "btn_uninstall_row", "HD-Patch entfernen" },
+            { "st_found", "Spiel gefunden" },
+            { "st_folder", "Spielordner:" },
+            { "st_latest", "Version aktuell" },
+            { "pad_close", "Schließen" },
             { "i_upd_row", "Updates" },
             { "i_upd_idle", "Version " + Version.Text },
             { "i_upd_checking", "Suche nach Updates …" },
@@ -155,7 +164,7 @@ namespace MartianGothicHD
             { "upd_nosha", "Keine SHA-256-Prüfsumme im Release gefunden." },
             { "upd_badsha", "SHA-256-Prüfsumme stimmt nicht überein." },
             { "upd_confirm", "Update v{0} herunterladen und installieren?" },
-            { "credits", "Made by BockwurstWilly using Generative AI" },
+            { "credits", "Made by BockwurstWilly using generative AI" },
 
             // Setup
             { "su_title", "Martian Gothic: Unification – HD Patch Setup" },
@@ -280,7 +289,16 @@ namespace MartianGothicHD
             // Info
             { "i_patch", "Martian Gothic HD by BockwurstWilly – fullscreen, HD 3D, audio & save fixes, controller" },
             { "i_thirdparty", "dgVoodoo 2 by Dege (Freeware)" },
-            { "i_upd_auto", "Check for updates once a day" },
+            { "i_upd_auto", "Check for updates at startup" },
+            { "i_license", "Licence: PolyForm Noncommercial 1.0.0" },
+            { "s_sounds", "Menu sounds" },
+            { "act_open", "Open" },
+            { "act_uninstall", "Remove …" },
+            { "btn_uninstall_row", "Uninstall HD patch" },
+            { "st_found", "Game found" },
+            { "st_folder", "Game folder:" },
+            { "st_latest", "Up to date" },
+            { "pad_close", "Close" },
             { "i_upd_row", "Updates" },
             { "i_upd_idle", "Version " + Version.Text },
             { "i_upd_checking", "Checking for updates …" },
@@ -301,7 +319,7 @@ namespace MartianGothicHD
             { "upd_nosha", "No SHA-256 checksum found in release." },
             { "upd_badsha", "SHA-256 checksum mismatch." },
             { "upd_confirm", "Download and install update v{0}?" },
-            { "credits", "Made by BockwurstWilly using Generative AI" },
+            { "credits", "Made by BockwurstWilly using generative AI" },
 
             // Setup
             { "su_title", "Martian Gothic: Unification – HD Patch Setup" },

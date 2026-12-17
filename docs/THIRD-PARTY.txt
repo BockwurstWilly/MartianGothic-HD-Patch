@@ -1,9 +1,9 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.1.0
+Martian Gothic: Unification – HD Patch & Launcher v1.2.0
 Third-Party Components & Licences
 =========================================================
 
 1. Martian Gothic: Unification HD Patch & Launcher
-   Author:  BockwurstWilly (using Generative AI)
+   Author:  BockwurstWilly (using generative AI)
    Licence: PolyForm Noncommercial 1.0.0
    https://polyformproject.org/licenses/noncommercial/1.0.0/
 

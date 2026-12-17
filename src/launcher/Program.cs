@@ -33,6 +33,11 @@ namespace MartianGothicHD
 
             foreach (var a in args)
             {
+                if (a.StartsWith("/sounds=", StringComparison.OrdinalIgnoreCase))
+                {
+                    MenuSounds.Export(a.Substring(8).Trim('"'));
+                    return 0;
+                }
                 if (string.Equals(a, "/apply", StringComparison.OrdinalIgnoreCase))
                 {
                     settings.Save(dir);

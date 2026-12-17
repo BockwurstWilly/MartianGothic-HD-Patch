@@ -41,7 +41,13 @@ namespace MartianGothicHD
         public bool GetBool(string section, string key, bool fallback)
         {
             var v = Get(section, key);
-            return v == null ? fallback : v.Trim() != "0";
+            if (v == null) return fallback;
+            // the launcher writes 1/0; hand-edited files may say false/no/off
+            switch (v.Trim().ToLowerInvariant())
+            {
+                case "0": case "false": case "no": case "off": case "n": return false;
+                default: return true;
+            }
         }
 
         public void Set(string section, string key, string value)

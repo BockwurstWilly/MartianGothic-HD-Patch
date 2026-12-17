@@ -39,7 +39,8 @@ namespace MartianGothicHD
         public string UiLanguage = "auto";        // auto | de | en
 
         public bool UpdateCheck = true;
-        public string UpdateLast = "";
+        public string UpdateLast = "";            // unused since 1.2 (updates are checked at every launcher start)
+        public bool Sounds = true;                // launcher menu sounds
 
         public static string IniPath(string dir) { return Path.Combine(dir, "MartianGothicHD.ini"); }
 
@@ -82,6 +83,7 @@ namespace MartianGothicHD
 
             s.UpdateCheck = ini.GetBool("launcher", "update_check", s.UpdateCheck);
             s.UpdateLast = ini.Get("launcher", "update_last", s.UpdateLast);
+            s.Sounds = ini.GetBool("launcher", "sounds", s.Sounds);
 
             // Gamma and subtitles can also be changed in the game's own options menu; the game writes them
             // back to the registry on exit. The registry is therefore the source of truth once the launcher
@@ -152,7 +154,8 @@ namespace MartianGothicHD
             ini.Set("launcher", "language", UiLanguage);
 
             ini.Set("launcher", "update_check", UpdateCheck);
-            ini.Set("launcher", "update_last", UpdateLast);
+            ini.Remove("launcher", "update_last");
+            ini.Set("launcher", "sounds", Sounds);
             ini.Save();
         }
 

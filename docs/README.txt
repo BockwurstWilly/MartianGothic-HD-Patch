@@ -1,6 +1,6 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.1.0
+Martian Gothic: Unification – HD Patch & Launcher v1.2.0
 =========================================================
-Made by BockwurstWilly using Generative AI
+Made by BockwurstWilly using generative AI
 Licence: PolyForm Noncommercial 1.0.0
 
 DEUTSCH
@@ -31,6 +31,8 @@ Funktionen:
     und Tastatur (Standard: aus = Original-Panzersteuerung)
   - Optionales freies Speichern direkt über einen neuen Eintrag im Pausenmenü („Spielstand speichern“)
     sowie optional unbegrenzte Speicherungen an Terminals
+  - Launcher im „Blade“-Stil mit Controller-Bedienung (LB/RB blättert), eigenen Menütönen (abschaltbar)
+    und Update-Suche bei jedem Start (abschaltbar; Updates nur mit passender SHA-256-Prüfsumme)
 
 Steuerung (Controller):
   Linker Stick / D-Pad   Bewegen / Menü-Navigation
@@ -51,5 +53,7 @@ Installation:
   2. Click "Install", then play via the HD Launcher.
   3. Uninstalling via Apps & Features or the launcher Info page restores the
      game folder byte for byte and the game's registry settings (save games are never touched).
+  The launcher uses a sliding "blade" menu with full controller support (LB/RB switch pages),
+  its own menu sounds and an update check at every start (both can be switched off on the Info page).
   The bundled official Patch 2.0 is only applied when every affected file matches the known
   Retail 1.0 version (SHA-256); otherwise it is skipped without changing anything.
