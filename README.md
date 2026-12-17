@@ -98,6 +98,9 @@ Game files are not part of the repository.
   images including Joliet names and raw 2352-byte BIN sectors. The install copies the `willbecompressed` and
   `wontbecompressed` file groups plus the loose disc files (`oncdmustmove`, `oncdcanmove` = speech, `inventory.gfx`),
   as a full install of the original setup would.
+- The game is not DPI aware. At 150 / 200 % display scaling Windows would virtualise its window and the borderless
+  picture would land shifted to the bottom right, so `d3drm.dll` calls `SetProcessDPIAware` when it loads (same effect
+  as the compatibility setting "Override high DPI scaling", for every install folder).
 - Modern movement turns the character towards the stick direction relative to the live camera view matrix and only
   in idle, walk, run and turn states.
 

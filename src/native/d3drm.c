@@ -1468,6 +1468,18 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpReserved)
     (void)lpReserved;
     if (fdwReason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hinstDLL);
+        /* The game is not DPI aware: at 150/200 % display scaling Windows virtualises its window and the borderless
+           fullscreen picture lands shifted to the bottom right. Same effect as the compatibility setting
+           "Override high DPI scaling: Application" (HIGHDPIAWARE), but for every install folder. user32 is already
+           loaded (the game imports it), so this only sets a process flag before the first window exists. */
+        {
+            HMODULE u32 = GetModuleHandleA("user32.dll");
+            if (u32) {
+                typedef BOOL (WINAPI *PFN_DPI)(void);
+                PFN_DPI setAware = (PFN_DPI)(void *)GetProcAddress(u32, "SetProcessDPIAware");
+                if (setAware) setAware();
+            }
+        }
         ApplyPatches(hinstDLL);
     }
     return TRUE;
