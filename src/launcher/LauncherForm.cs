@@ -59,7 +59,8 @@ namespace MartianGothicHD
         readonly List<Page> pages = new List<Page>();
         readonly string uninstSetup;
         Image labsLogo;
-        float scale = 1f;
+        float scale = 1f;          // window DPI / 96
+        float renderScale = 1f;    // scale of the surface currently drawn on (window or /snapshot bitmap)
 
         int cur, focus;
         float[] edgeX;                         // animated left-edge x of the active / right-hand blades
@@ -80,6 +81,14 @@ namespace MartianGothicHD
         string shownTip;
 
         static readonly Color BgSilver = Color.FromArgb(139, 143, 148);
+        // page titles: Segoe UI Semibold (ships with Windows 7+), falls back to Segoe UI Bold
+        static readonly Font TitleFont = MakeTitleFont();
+        static Font MakeTitleFont()
+        {
+            var f = new Font("Segoe UI Semibold", 18f, FontStyle.Regular, GraphicsUnit.Point);
+            if (f.Name != "Segoe UI Semibold") { f.Dispose(); f = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point); }
+            return f;
+        }
         static readonly Color Accent = Color.FromArgb(100, 200, 232);
 
         public LauncherForm(string gameDir)
@@ -99,7 +108,7 @@ namespace MartianGothicHD
             KeyPreview = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-            using (var g = CreateGraphics()) scale = g.DpiX / 96f;
+            scale = WindowDpi() / 96f;
             ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
 
             var icoPath = Path.Combine(gameDir, "mg.ico");
@@ -122,6 +131,41 @@ namespace MartianGothicHD
             padTimer.Start();
             animTimer.Tick += OnAnimTick;
             Shown += (o, e) => MaybeAutoCheckUpdate();
+        }
+
+        // ------------------------------------------------------------------ DPI
+
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        /// <summary>DPI of the monitor the window is on (per-monitor aware), else the system DPI.</summary>
+        float WindowDpi()
+        {
+            try
+            {
+                uint d = GetDpiForWindow(Handle);
+                if (d > 0) return d;
+            }
+            catch (EntryPointNotFoundException) { }
+            using (var g = CreateGraphics()) return g.DpiX;
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_DPICHANGED = 0x02E0;
+            if (m.Msg == WM_DPICHANGED)
+            {
+                // moved to a monitor with another scale: redraw sharp at the new size Windows suggests
+                scale = (m.WParam.ToInt64() & 0xFFFF) / 96f;
+                var r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT));
+                Bounds = new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+                ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
+                Invalidate();
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
         }
 
         // ------------------------------------------------------------------ pages
@@ -333,10 +377,28 @@ namespace MartianGothicHD
         protected override void OnPaint(PaintEventArgs e)
         {
             hits.Clear();
-            var g = e.Graphics;
-            g.ScaleTransform(scale, scale);
-            Render(g);
+            // Draw into a 96-dpi back buffer at the real pixel size: point-sized fonts then keep their 100 % size
+            // and only the one ScaleTransform enlarges everything (the window's own Graphics reports 144 / 192 dpi
+            // and would scale the fonts a second time).
+            int bw = Math.Max(1, ClientSize.Width), bh = Math.Max(1, ClientSize.Height);
+            if (backBuffer == null || backBuffer.Width != bw || backBuffer.Height != bh)
+            {
+                if (backBuffer != null) backBuffer.Dispose();
+                backBuffer = new Bitmap(bw, bh, PixelFormat.Format32bppPArgb);
+                backBuffer.SetResolution(96, 96);
+            }
+            renderScale = scale;
+            using (var g = Graphics.FromImage(backBuffer))
+            {
+                g.ScaleTransform(scale, scale);
+                Render(g);
+            }
+            e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            e.Graphics.DrawImage(backBuffer, new Rectangle(0, 0, bw, bh), new Rectangle(0, 0, bw, bh), GraphicsUnit.Pixel);
         }
+
+        Bitmap backBuffer;
 
         void Render(Graphics g)
         {
@@ -466,7 +528,7 @@ namespace MartianGothicHD
             }
 
             // page title
-            DrawShadowText(g, p.Title, Theme.Display(16.5f, FontStyle.Regular), Color.White, cl, 21);
+            DrawShadowText(g, p.Title, TitleFont, Color.White, cl, 18);
 
             // game logo, letter-spaced, right-aligned above the line
             float right = cl + cw;
@@ -565,18 +627,23 @@ namespace MartianGothicHD
 
                 int pad = 4;
                 var pills = new RectangleF[n];
-                using (var bmp = new Bitmap((int)Math.Ceiling(rowW) + pad * 2, (int)Math.Ceiling(avail) + pad * 2, PixelFormat.Format32bppPArgb))
+                // the list is drawn into a bitmap at the real screen resolution (stays sharp at 150 / 200 %)
+                float rs = renderScale;
+                float bw = rowW + pad * 2, bh = avail + pad * 2;
+                using (var bmp = new Bitmap((int)Math.Ceiling(bw * rs), (int)Math.Ceiling(bh * rs), PixelFormat.Format32bppPArgb))
                 {
+                    bmp.SetResolution(96, 96);
                     using (var bg = Graphics.FromImage(bmp))
                     {
                         bg.SmoothingMode = SmoothingMode.AntiAlias;
                         bg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                        bg.ScaleTransform(rs, rs);
                         bg.TranslateTransform(pad, pad - p.Scroll);
                         for (int i = 0; i < n; i++)
                             pills[i] = DrawRow(bg, p, i, new RectangleF(0, i * (RowH + RowGap), rowW, RowH));
                     }
-                    FadeEdges(bmp, pad, p.Scroll > 1, p.Scroll + avail < total - 1);
-                    g.DrawImage(bmp, cl - pad, RowsTop - pad);
+                    FadeEdges(bmp, rs, pad, p.Scroll > 1, p.Scroll + avail < total - 1);
+                    g.DrawImage(bmp, new RectangleF(cl - pad, RowsTop - pad, bw, bh));
                 }
                 // hit areas for the visible part of each row (list coordinates -> window)
                 for (int i = 0; i < n; i++)
@@ -862,15 +929,19 @@ namespace MartianGothicHD
         static int GlyphWidth(string key, PadKind k)
         {
             using (var bmp = new Bitmap(1, 1))
-            using (var g = Graphics.FromImage(bmp))
-                return GlyphIcon.Draw(g, -100, -100, key, k);
+            {
+                bmp.SetResolution(96, 96);
+                using (var g = Graphics.FromImage(bmp))
+                    return GlyphIcon.Draw(g, -100, -100, key, k);
+            }
         }
 
         /// <summary>Soft fade at the top / bottom of a scrolled list, so rows slide in and out.</summary>
-        static void FadeEdges(Bitmap bmp, int pad, bool top, bool bottom)
+        static void FadeEdges(Bitmap bmp, float rs, int padUnscaled, bool top, bool bottom)
         {
             if (!top && !bottom) return;
-            const int Z = 22;
+            int Z = (int)Math.Round(22 * rs);
+            int pad = (int)Math.Round(padUnscaled * rs);
             var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
             try
             {
@@ -1217,9 +1288,13 @@ namespace MartianGothicHD
 
         // ------------------------------------------------------------------ /snapshot
 
-        /// <summary>Renders every page as PNG (window content only, no Windows frame) in controller view, 100 % scale.</summary>
+        /// <summary>Scale for /snapshot (1 = 100 %, 2 = 200 %); set by /scale=.</summary>
+        public float SnapshotScale = 1f;
+
+        /// <summary>Renders every page as PNG (window content only, no Windows frame) in controller view.</summary>
         public void Snapshot(string folder)
         {
+            renderScale = SnapshotScale;
             Directory.CreateDirectory(folder);
             snapshotMode = true;
             sounds.Enabled = false;
@@ -1232,11 +1307,13 @@ namespace MartianGothicHD
                 cur = i;
                 for (int k = 0; k < pages.Count; k++) edgeX[k] = TargetEdge(k);
                 focus = pages[i].Rows.Count > 1 ? 1 : 0;
-                using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb))
+                using (var bmp = new Bitmap((int)Math.Round(W * renderScale), (int)Math.Round(H * renderScale), PixelFormat.Format32bppArgb))
                 {
+                    bmp.SetResolution(96, 96);
                     using (var g = Graphics.FromImage(bmp))
                     {
                         hits.Clear();
+                        g.ScaleTransform(renderScale, renderScale);
                         Render(g);
                     }
                     bmp.Save(Path.Combine(folder, (i < names.Length ? names[i] : "page" + i) + ".png"), ImageFormat.Png);
@@ -1255,6 +1332,7 @@ namespace MartianGothicHD
                 sounds.Dispose();
                 tip.Dispose();
                 if (labsLogo != null) labsLogo.Dispose();
+                if (backBuffer != null) backBuffer.Dispose();
             }
             base.Dispose(disposing);
         }

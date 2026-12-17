@@ -1,14 +1,33 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace MartianGothicHD
 {
     static class Program
     {
+        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        /// <summary>
+        /// Without this Windows renders the launcher at 96 dpi and stretches the bitmap (blurry at 150 / 200 %).
+        /// Per-monitor v2 (Windows 10 1703+): the form handles WM_DPICHANGED itself; older systems: system aware.
+        /// </summary>
+        static void EnableDpiAwareness()
+        {
+            try
+            {
+                if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return;   // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+            }
+            catch (EntryPointNotFoundException) { }
+            try { SetProcessDPIAware(); } catch (EntryPointNotFoundException) { }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
+            EnableDpiAwareness();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -55,6 +74,10 @@ namespace MartianGothicHD
                     form.ShowInTaskbar = false;
                     form.Shown += (o, e) => form.BeginInvoke(new Action(form.PlayNow));
                 }
+                float sc;
+                if (a.StartsWith("/scale=", StringComparison.OrdinalIgnoreCase) &&
+                    float.TryParse(a.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sc))
+                    form.SnapshotScale = Math.Max(0.5f, Math.Min(4f, sc));
                 if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase))
                 {
                     var folder = a.Substring(10).Trim('"');
