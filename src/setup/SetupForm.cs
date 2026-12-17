@@ -104,6 +104,22 @@ namespace MartianGothicHD
             Controls.AddRange(new Control[] { hdr, rule, lblDir, txtDir, btnBrowse, lblDesk, tglDesktop, lblStart, tglStartMenu, txtLog, lblCredits, btnUninstall, btnInstall });
             RefreshButtons();
             Theme.ScaleToDpi(this);
+            // do not start with the folder field focused (whole path selected and scrolled to its end)
+            Shown += (o, e) => { ActiveControl = null; txtDir.Select(0, 0); };
+        }
+
+        /// <summary>For the /snapshot= test switch: client area only, at the current DPI.</summary>
+        public void SaveSnapshot(string file)
+        {
+            Refresh();
+            Application.DoEvents();
+            using (var full = new Bitmap(Width, Height))
+            {
+                DrawToBitmap(full, new Rectangle(0, 0, Width, Height));
+                var origin = PointToScreen(Point.Empty);
+                using (var client = full.Clone(new Rectangle(origin.X - Left, origin.Y - Top, ClientSize.Width, ClientSize.Height), full.PixelFormat))
+                    client.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+            }
         }
 
         void RefreshButtons()

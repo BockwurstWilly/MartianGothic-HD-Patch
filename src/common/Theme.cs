@@ -147,12 +147,15 @@ namespace MartianGothicHD
             using (var pen = new Pen(isOn ? Theme.IceBlue : Theme.Border))
                 g.DrawRectangle(pen, 0, 0, r.Width - 1, r.Height - 1);
 
-            var knob = isOn ? new Rectangle(r.Width - 28, 3, 25, r.Height - 6) : new Rectangle(3, 3, 25, r.Height - 6);
+            // proportions follow the control height (24 px at 100 %), so the switch also fits at 150 / 200 %
+            float k = r.Height / 24f;
+            int m = Math.Max(2, (int)Math.Round(3 * k)), kw = (int)Math.Round(25 * k);
+            var knob = isOn ? new Rectangle(r.Width - m - kw, m, kw, r.Height - 2 * m) : new Rectangle(m, m, kw, r.Height - 2 * m);
             using (var kb = new SolidBrush(isOn ? Theme.IceBlue : Color.FromArgb(74, 86, 104)))
                 g.FillRectangle(kb, knob);
 
             var txt = isOn ? T.Get("on") : T.Get("off");
-            var txtRect = isOn ? new Rectangle(6, 0, r.Width - 36, r.Height) : new Rectangle(30, 0, r.Width - 34, r.Height);
+            var txtRect = isOn ? new Rectangle(m, 0, r.Width - kw - 3 * m, r.Height) : new Rectangle(kw + 2 * m, 0, r.Width - kw - 3 * m, r.Height);
             TextRenderer.DrawText(g, txt, Theme.Display(8.5f, FontStyle.Bold), txtRect,
                 isOn ? Theme.IceBlue : Theme.TextDim, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }

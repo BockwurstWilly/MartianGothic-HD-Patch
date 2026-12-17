@@ -30,8 +30,13 @@ namespace MartianGothicHD
             }
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
         static int Run(string[] args)
         {
+            // System DPI aware: Windows no longer stretches the window bitmap (blurry at 150 / 200 %);
+            // Theme.ScaleToDpi enlarges the layout, point-sized fonts scale by themselves.
+            try { SetProcessDPIAware(); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             foreach (var a in args)
@@ -116,6 +121,14 @@ namespace MartianGothicHD
             }
 
             var form = new SetupForm(dir);
+            var snap = Arg(args, "/snapshot=");
+            if (snap != null)
+            {
+                // test switch: render the setup window (client area) to a PNG without showing it
+                form.Opacity = 0;
+                form.ShowInTaskbar = false;
+                form.Shown += (o, e) => form.BeginInvoke(new Action(() => { form.SaveSnapshot(snap); form.Close(); }));
+            }
             Application.Run(form);
             return 0;
         }
