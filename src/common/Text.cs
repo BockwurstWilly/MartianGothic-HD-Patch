@@ -6,7 +6,7 @@ namespace MartianGothicHD
 {
     static class Version
     {
-        public const string Text = "1.2.0";
+        public const string Text = "1.2.1";
     }
 
     static class T
@@ -93,7 +93,6 @@ namespace MartianGothicHD
             { "o_title", "HD-Patch auf einen Blick" },
             { "o_modern_hint", "Moderne Steuerung: Die Figur läuft in die gedrückte Richtung, bezogen auf die Kamera. Aus: Original-Panzersteuerung (links/rechts drehen, hoch = vorwärts)." },
             { "c_hold_aim", "Zielen gedrückt halten" },
-            { "c_auto_aim", "Zielhilfe (Auto-Aim)" },
             { "c_charswap", "Charakterwechsel" },
             { "c_charswap_lr", "LB / RB (direkt)" },
             { "c_charswap_select", "Back / Select" },
@@ -274,7 +273,6 @@ namespace MartianGothicHD
             { "o_title", "HD patch at a glance" },
             { "o_modern_hint", "Modern controls: the character walks in the pressed direction, relative to the camera. Off: original tank controls (left/right turn, up = forward)." },
             { "c_hold_aim", "Hold to aim" },
-            { "c_auto_aim", "Auto-aim assist" },
             { "c_charswap", "Character switch" },
             { "c_charswap_lr", "LB / RB (direct)" },
             { "c_charswap_select", "Back / Select" },

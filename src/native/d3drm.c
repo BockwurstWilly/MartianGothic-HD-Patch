@@ -12,7 +12,7 @@
  *   4. DirectInput 7 background cooperative level & non-fatal joystick Acquire + background key zeroing.
  *   5. Original 160-line backbuffer overflow fix (lPitch * 640 -> lPitch * 480; supersedes WinXP/3.0 Fixer.exe).
  *   6. Native OOTB Xbox (XInput) and DualShock 4 / DualSense (HID) controller support, selectable character-switch
- *      layout, optional Modern camera-relative movement (via live D3D View Matrix) and auto-aim.
+ *      layout, optional Modern camera-relative movement (via live D3D View Matrix).
  *   7. Optional Free Save entry ("SPIELSTAND SPEICHERN" / "SAVE GAME") in the in-game pause menu.
  *   8. Clean process exit right after "Cleanup complete" (prevents lingering background process).
  *   9. Uncut: red blood also with German language (the German release switches to green blood).
@@ -199,7 +199,6 @@ static int g_deadzone_pct = 20;
 static int g_modern_pad = 1;       /* camera-relative movement for gamepad */
 static int g_modern_kb = 0;        /* camera-relative movement for keyboard (original: tank controls) */
 static int g_hold_to_aim = 1;
-static int g_auto_aim = 1;
 static int g_skip_intro = 0;
 static int g_free_save = 1;
 static int g_char_swap_select = 0;  /* 0 = LB/RB switch character, 1 = View/Share switches, Y opens inventory */
@@ -534,7 +533,7 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
         }
     }
 
-    if (!g_controller_enabled && !g_modern_pad && !g_modern_kb && !g_auto_aim && !g_skip_intro
+    if (!g_controller_enabled && !g_modern_pad && !g_modern_kb && !g_skip_intro
         && !g_quicksave && !g_cheat_god && !g_cheat_poison && !g_cheat_items) return;
 
     /* Only accept keyboard & gamepad input when our game window has foreground focus */
@@ -674,52 +673,6 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
     }
 
     int isAiming = inAimStance || (lt > 80) || (km[6] < 256 && (keys[km[6]] & 0x80) != 0);
-
-    /* Optional Auto-Aim: while aiming without manual left/right turn, lock onto nearest
-     * living active enemy in the same room (gCharBase[3..63]). */
-    if (g_auto_aim && inGameplay && isAiming && charIdx < 3) {
-        int manualTurn = (any && ((btns & (0x0004 | 0x0008)) || lx < -dz || lx > dz))
-                      || ((keys[0xCB] & 0x80) || (keys[0xCD] & 0x80))
-                      || (km[0] < 256 && (keys[km[0]] & 0x80))
-                      || (km[1] < 256 && (keys[km[1]] & 0x80));
-        if (!manualTurn) {
-            unsigned int pAddr = g_a->gCharBase + (unsigned int)charIdx * 0xAC4;
-            float px = *(float *)(UINT_PTR)(pAddr + 0x04);
-            float pz = *(float *)(UINT_PTR)(pAddr + 0x0C);
-            unsigned char pRoom = *(unsigned char *)(UINT_PTR)(pAddr + 0x76);
-
-            float bestD2 = 250000.0f; /* 500 world units max lock range */
-            float bestDx = 0.0f, bestDz = 0.0f;
-            int found = 0;
-
-            for (unsigned int ei = 3; ei < 64; ei++) {
-                unsigned int eAddr = g_a->gCharBase + ei * 0xAC4;
-                if (*(unsigned char *)(UINT_PTR)(eAddr + 0x76) != pRoom) continue;
-                if (*(unsigned char *)(UINT_PTR)(eAddr + 0x78) == 0) continue;
-                if (*(int *)(UINT_PTR)(eAddr + 0x6C) <= 0) continue;
-                float ex = *(float *)(UINT_PTR)(eAddr + 0x04);
-                float ez = *(float *)(UINT_PTR)(eAddr + 0x0C);
-                float dx = ex - px;
-                float dz2 = ez - pz;
-                float d2 = dx * dx + dz2 * dz2;
-                if (d2 > 0.25f && d2 < bestD2) {
-                    bestD2 = d2;
-                    bestDx = dx;
-                    bestDz = dz2;
-                    found = 1;
-                }
-            }
-            if (found) {
-                float *yawPtr = (float *)(UINT_PTR)(pAddr + 0x1C);
-                float targetYaw = my_atan2f(-bestDx, -bestDz);
-                float diff = wrap_angle(targetYaw - *yawPtr);
-                const float maxSnap = 0.35f;
-                if (diff >  maxSnap) diff =  maxSnap;
-                if (diff < -maxSnap) diff = -maxSnap;
-                *yawPtr = wrap_angle(*yawPtr + diff);
-            }
-        }
-    }
 
     /* Only allow Modern Movement in genuine idle/walk/run/turn states ([char + 0x5A],
      * verified via state dispatcher at 0x44B1ED). Excludes zombie bites, knockdowns,
@@ -1334,7 +1287,6 @@ static void ApplyPatches(HMODULE self)
                                GetPrivateProfileIntA("controller", "modern_movement", 1, iniPath), iniPath) != 0;
     g_modern_kb          = GetPrivateProfileIntA("controller", "modern_keyboard", 0, iniPath) != 0;
     g_hold_to_aim        = GetPrivateProfileIntA("controller", "hold_to_aim", 1, iniPath) != 0;
-    g_auto_aim           = GetPrivateProfileIntA("controller", "auto_aim", 1, iniPath) != 0;
     g_free_save          = GetPrivateProfileIntA("game", "free_save_menu", 1, iniPath) != 0;
     g_skip_intro         = GetPrivateProfileIntA("game", "skip_intro", 0, iniPath) != 0;
     g_quicksave          = GetPrivateProfileIntA("game", "quicksave", 1, iniPath) != 0;
@@ -1392,7 +1344,7 @@ static void ApplyPatches(HMODULE self)
     /* 5. Native OOTB Xbox & PlayStation Controller + Modern Movement / Aim / Intro-Skip */
     /* Hook site must be "mov al, [gKbPollByte]" (A0 + abs32), which HookKeyboardPoll re-executes. */
     const unsigned char *kbSite = (const unsigned char *)(UINT_PTR)g_a->kbPollHook;
-    if ((g_controller_enabled || g_modern_pad || g_modern_kb || g_auto_aim || g_skip_intro
+    if ((g_controller_enabled || g_modern_pad || g_modern_kb || g_skip_intro
          || g_quicksave || g_cheat_god || g_cheat_poison || g_cheat_items)
         && kbSite[0] == 0xA0 && *(const unsigned int *)(kbSite + 1) == g_a->gKbPollByte) {
         WriteCallOrJmp(g_a->kbPollHook, 0xE8, (void *)HookKeyboardPoll);

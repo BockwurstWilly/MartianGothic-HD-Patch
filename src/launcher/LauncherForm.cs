@@ -245,7 +245,6 @@ namespace MartianGothicHD
             ctl.Rows.Add(Toggle("c_modern_pad", () => s.ModernPad, v => s.ModernPad = v));
             ctl.Rows.Add(Toggle("c_modern_kb", () => s.ModernKeyboard, v => s.ModernKeyboard = v));
             ctl.Rows.Add(Toggle("c_hold_aim", () => s.HoldToAim, v => s.HoldToAim = v));
-            ctl.Rows.Add(Toggle("c_auto_aim", () => s.AutoAim, v => s.AutoAim = v));
             ctl.Rows.Add(Choice("c_charswap", new[] { T.Get("c_charswap_lr"), T.Get("c_charswap_select") },
                 () => s.CharSwap == "select" ? 1 : 0, v => s.CharSwap = v == 1 ? "select" : "lbrb"));
             ctl.Rows.Add(Choice("c_glyphs", new[] { T.Get("c_glyphs_auto"), T.Get("c_glyphs_xbox"), T.Get("c_glyphs_ps") },

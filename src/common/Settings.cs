@@ -21,7 +21,6 @@ namespace MartianGothicHD
         public bool ModernPad = true;             // camera-relative movement with gamepad
         public bool ModernKeyboard = false;       // camera-relative movement with keyboard (original: tank controls)
         public bool HoldToAim = true;
-        public bool AutoAim = true;
         public string CharSwap = "lbrb";          // lbrb | select
         public string GlyphStyle = "auto";        // auto | xbox | ps
 
@@ -66,7 +65,6 @@ namespace MartianGothicHD
             s.ModernPad = ini.GetBool("controller", "modern_pad", ini.GetBool("controller", "modern_movement", s.ModernPad));
             s.ModernKeyboard = ini.GetBool("controller", "modern_keyboard", s.ModernKeyboard);
             s.HoldToAim = ini.GetBool("controller", "hold_to_aim", s.HoldToAim);
-            s.AutoAim = ini.GetBool("controller", "auto_aim", s.AutoAim);
             s.CharSwap = OneOf(ini.Get("controller", "char_swap", s.CharSwap), s.CharSwap, "lbrb", "select");
             s.GlyphStyle = OneOf(ini.Get("controller", "glyphs", s.GlyphStyle), s.GlyphStyle, "auto", "xbox", "ps");
 
@@ -138,7 +136,7 @@ namespace MartianGothicHD
             ini.Set("controller", "modern_keyboard", ModernKeyboard);
             ini.Remove("controller", "modern_movement");
             ini.Set("controller", "hold_to_aim", HoldToAim);
-            ini.Set("controller", "auto_aim", AutoAim);
+            ini.Remove("controller", "auto_aim");   // aim assist removed in 1.2.1
             ini.Set("controller", "char_swap", CharSwap);
             ini.Set("controller", "glyphs", GlyphStyle);
 
