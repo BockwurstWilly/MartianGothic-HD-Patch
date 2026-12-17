@@ -211,6 +211,7 @@ static int g_lt_prev = 0;
 static int g_b_prev = 0;
 static int g_kick_frames = 0;       /* > 0: a kick was asked for with B and is still pending */
 static int g_aim_down = 0;          /* right stick held down in the stance (with hysteresis) */
+static int g_turn_tick = 0;         /* frame counter for the slow right-stick turn */
 static int g_intro_done = 0;
 static int g_intro_tick = 0;
 static char g_game_dir[MAX_PATH];
@@ -687,7 +688,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
             /* Stance: right stick down = aim down, released/up = aim level (the game has no aiming up);
              * RT / X fire in whichever pose; right stick left/right turns (the game turns the body past its limit). */
             if (aimState) {
-                if (rsy < -16000) g_aim_down = 1;
+                /* Axes kept apart: aiming down needs a mostly downward stick, turning a clearly sideways one
+                 * (x at least 0.7 * y), so a slightly sideways stick while aiming down does not turn. */
+                int ax = rsx < 0 ? -rsx : rsx, ay = rsy < 0 ? -rsy : rsy;
+                if (rsy < -16000 && ay * 10 > ax * 7) g_aim_down = 1;
                 else if (rsy > -9000) g_aim_down = 0;
                 if (g_aim_down && poseLevel) SetKey(keys, km[6]);        /* lower */
                 else if (!g_aim_down && poseDown) SetKey(keys, km[5]);   /* raise */
@@ -695,8 +699,15 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
                     if (poseLevel) SetKey(keys, km[5]);                  /* fire */
                     else if (poseDown) SetKey(keys, km[6]);              /* fire downwards */
                 }
-                if (rsx < -dz) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
-                if (rsx >  dz) { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
+                /* The game turns slowly (0.01375 rad) for the first 2 frames a key is held, then fast
+                 * (0.11 rad, 0x44DAB3). Partly tilted: press 2 of 3 frames -> always the slow step.
+                 * Fully tilted: hold -> fast. */
+                int turnDir = 0;
+                if (ax > 12000 && ax * 10 > ay * 7) turnDir = rsx < 0 ? -1 : 1;
+                if (turnDir && (ax >= 28000 || (++g_turn_tick % 3) != 0)) {
+                    if (turnDir < 0) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
+                    else             { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
+                }
             } else {
                 g_aim_down = 0;
             }
@@ -872,8 +883,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
 
         /* Gamepad -> original tank controls (menus, aiming, or modern movement off for the pad) */
         if (any && !blockMove) {
-            if ((btns & 0x0004) || lx < -dz) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
-            if ((btns & 0x0008) || lx >  dz) { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
+            /* Combat mode: the left stick only walks forward/back, turning is on the right stick (D-pad still turns) */
+            int stickTurn = !(inGameplay && isAiming);
+            if ((btns & 0x0004) || (stickTurn && lx < -dz)) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
+            if ((btns & 0x0008) || (stickTurn && lx >  dz)) { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
             if ((btns & 0x0001) || ly >  dz) { SetKey(keys, km[2]); SetKey(keys, 0xC8); }
             if ((btns & 0x0002) || ly < -dz) { SetKey(keys, km[3]); SetKey(keys, 0xD0); }
         }
