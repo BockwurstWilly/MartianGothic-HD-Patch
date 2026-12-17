@@ -149,6 +149,42 @@ namespace MartianGothicHD
         }
 
         /// <summary>
+        /// The game's own menu background (data\metal.gfx, first picture: Mars coming in from the corner on black),
+        /// decoded at run time so no game artwork ships with the patch. Container: u32 count, u32 flags, u32 offset[count];
+        /// each picture u16 width, u16 height, ARGB1555 pixels.
+        /// </summary>
+        public static Bitmap LoadMenuArt(string gameDir)
+        {
+            try
+            {
+                var path = Path.Combine(gameDir ?? "", @"data\metal.gfx");
+                if (!File.Exists(path)) return null;
+                var d = File.ReadAllBytes(path);
+                int count = BitConverter.ToInt32(d, 0);
+                if (count < 1) return null;
+                int off = BitConverter.ToInt32(d, 8);
+                int w = BitConverter.ToUInt16(d, off), h = BitConverter.ToUInt16(d, off + 2);
+                if (w <= 0 || h <= 0 || off + 4 + w * h * 2 > d.Length) return null;
+                var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb);
+                var bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                var dst = new byte[w * h * 4];
+                for (int i = 0, si = off + 4; i < w * h; i++, si += 2)
+                {
+                    int px = d[si] | (d[si + 1] << 8);
+                    dst[i * 4] = (byte)((px & 0x1F) * 255 / 31);
+                    dst[i * 4 + 1] = (byte)(((px >> 5) & 0x1F) * 255 / 31);
+                    dst[i * 4 + 2] = (byte)(((px >> 10) & 0x1F) * 255 / 31);
+                    dst[i * 4 + 3] = 255;
+                }
+                Marshal.Copy(dst, 0, bd.Scan0, dst.Length);
+                bmp.UnlockBits(bd);
+                bmp.SetResolution(96, 96);
+                return bmp;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>
         /// Decodes data\intro1.gfx (16-byte header + 640x480 ARGB1555 pixels) directly from the installed game
         /// so the launcher ships zero copyrighted artwork.
         /// </summary>

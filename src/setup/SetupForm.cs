@@ -28,6 +28,7 @@ namespace MartianGothicHD
             TitleY = 14, Logo1Y = 9, Logo2Y = 38, LabelOffset = 70, LabelTop = 12,
             MottoFromBottom = 45, HintsFromBottom = 45, CreditsFromBottom = 21,
             Logo2b = "HD PATCH  ·  v" + Version.Text,
+            LogoClassic = true, ClassicVersion = "v" + Version.Text,   // like the launcher: logo as on the CD artwork
         };
         readonly Pads pads = new Pads();
         readonly MenuSounds sounds = new MenuSounds();
@@ -35,7 +36,8 @@ namespace MartianGothicHD
         readonly System.Windows.Forms.Timer animTimer = new System.Windows.Forms.Timer { Interval = 15 };
         readonly ToolTip tip = new ToolTip { InitialDelay = 300, ReshowDelay = 100 };
         readonly List<string> logLines = new List<string>();
-        static readonly Color[] Red = { Color.FromArgb(0xc3, 0x41, 0x2f), Color.FromArgb(0x7a, 0x1c, 0x14), Color.FromArgb(0x4a, 0x0f, 0x0b) };
+        // dark game-menu colours like the launcher (2026-12-17)
+        static readonly Color[] Red = { Color.FromArgb(0x4a, 0x1a, 0x12), Color.FromArgb(0x24, 0x0b, 0x08), Color.FromArgb(0x0e, 0x05, 0x04) };
         static readonly Color[] Slate = { Color.FromArgb(0x5d, 0x52, 0x57), Color.FromArgb(0x35, 0x30, 0x35), Color.FromArgb(0x1d, 0x1a, 0x1e) };
 
         string dir;

@@ -33,6 +33,49 @@ namespace MartianGothicHD
         public float MottoFromBottom = 54, HintsFromBottom = 54, CreditsFromBottom = 25;
         public string Logo1 = "MARTIAN GOTHIC", Logo2a = "UNIFICATION  ·  ", Logo2b = "";
 
+        /// <summary>Logo like the game's own CD artwork (classical capitals, rule, spaced subtitle, small "HD") instead of the spaced Trebuchet line.</summary>
+        public bool LogoClassic = false;
+        /// <summary>Page title like the game's own menu font (red serif with an orange glow).</summary>
+        public bool TitleGlow = false;
+        /// <summary>For the classic logo: subtitle under the rule and a small version text.</summary>
+        public string ClassicSub = "UNIFICATION", ClassicVersion = "";
+
+        void DrawClassicLogo(Graphics g, float right)
+        {
+            using (var f1 = new Font("Palatino Linotype", 17f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var fHd = new Font("Palatino Linotype", 7f, FontStyle.Bold, GraphicsUnit.Point))
+            using (var f2 = new Font("Palatino Linotype", 6.5f, FontStyle.Regular, GraphicsUnit.Point))
+            {
+                float w1 = SpacedWidth(g, Logo1, f1, 1.5f);
+                float wHd = g.MeasureString("HD", fHd).Width;
+                float logoW = w1 + 2 + wHd;
+                float x = right - logoW;
+                using (var sh = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
+                    DrawSpaced(g, Logo1, f1, sh, x + 1, Logo1Y + 1, 1.5f);
+                using (var wb = new SolidBrush(Rgb(0xf6f4f0))) DrawSpaced(g, Logo1, f1, wb, x, Logo1Y, 1.5f);
+                using (var hb = new SolidBrush(Rgb(0x9fd8ee))) g.DrawString("HD", fHd, hb, x + w1 + 2, Logo1Y + 2);
+                float ruleY = Logo1Y + 30;
+                using (var rule = new Pen(Color.FromArgb(220, 246, 244, 240), 1f)) g.DrawLine(rule, x, ruleY, right, ruleY);
+                // subtitle spread over the logo width like the original
+                // the version in the UI font: the small serif swallows the dots ("v132")
+                var fv = Theme.Display(7f, FontStyle.Regular);
+                float wv = string.IsNullOrEmpty(ClassicVersion) ? 0 : g.MeasureString(ClassicVersion, fv, PointF.Empty, StringFormat.GenericTypographic).Width + 10;
+                string sub = ClassicSub;
+                float sumW = 0;
+                foreach (char ch in sub) sumW += g.MeasureString(ch.ToString(), f2, PointF.Empty, StringFormat.GenericTypographic).Width;
+                float gap = (logoW - wv - sumW) / Math.Max(1, sub.Length - 1);
+                float sx = x;
+                using (var sb = new SolidBrush(Color.FromArgb(220, 246, 244, 240)))
+                    foreach (char ch in sub)
+                    {
+                        g.DrawString(ch.ToString(), f2, sb, sx, ruleY + 3, StringFormat.GenericTypographic);
+                        sx += g.MeasureString(ch.ToString(), f2, PointF.Empty, StringFormat.GenericTypographic).Width + gap;
+                    }
+                if (wv > 0)
+                    using (var vb = new SolidBrush(Rgb(0x9fd8ee))) g.DrawString(ClassicVersion, fv, vb, right - wv + 10, ruleY + 2, StringFormat.GenericTypographic);
+            }
+        }
+
         public static readonly Color BgSilver = Color.FromArgb(139, 143, 148);
         public static readonly Color Accent = Color.FromArgb(100, 200, 232);
 
@@ -198,10 +241,23 @@ namespace MartianGothicHD
                 g.DrawLine(line, x0, H - FootH, W, H - FootH);
             }
 
-            DrawShadowText(g, title, TitleFont, Color.White, cl, TitleY);
+            if (TitleGlow)
+            {
+                // page title like the game's own menu font: red serif with an orange glow
+                using (var tf = new Font("Palatino Linotype", 19f, FontStyle.Bold, GraphicsUnit.Point))
+                {
+                    using (var glow = new SolidBrush(Color.FromArgb(70, 255, 140, 40)))
+                        foreach (var d in new[] { new PointF(-1.5f, 0), new PointF(1.5f, 0), new PointF(0, -1.5f), new PointF(0, 1.5f), new PointF(-1, -1), new PointF(1, 1), new PointF(-1, 1), new PointF(1, -1) })
+                            g.DrawString(title, tf, glow, cl + d.X, TitleY - 3 + d.Y);
+                    using (var red = new SolidBrush(Rgb(0xe23a1e))) g.DrawString(title, tf, red, cl, TitleY - 3);
+                }
+            }
+            else DrawShadowText(g, title, TitleFont, Color.White, cl, TitleY);
+
+            float right = cl + cw;
+            if (LogoClassic) { DrawClassicLogo(g, right); goto footer; }
 
             // game logo, letter-spaced, right-aligned above the line
-            float right = cl + cw;
             var f1 = new Font("Trebuchet MS", 15.75f, FontStyle.Regular, GraphicsUnit.Point);
             var f2 = Theme.Display(7.5f, FontStyle.Regular);
             float w1 = SpacedWidth(g, Logo1, f1, 6);
@@ -216,6 +272,7 @@ namespace MartianGothicHD
             using (var b2 = new SolidBrush(Rgb(0xffb39e))) DrawSpaced(g, Logo2a, f2, b2, right - wa - wb, Logo2Y, 4);
             using (var b3 = new SolidBrush(Rgb(0x9fd8ee))) DrawSpaced(g, Logo2b, f2, b3, right - wb, Logo2Y, 4);
 
+        footer:
             // footer: quote (or a status message), button hints, credits
             float fy = H - MottoFromBottom;
             using (var q = new Font("Georgia", 10f, FontStyle.Italic, GraphicsUnit.Point))

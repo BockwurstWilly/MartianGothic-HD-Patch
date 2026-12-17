@@ -106,6 +106,10 @@ Game files are not part of the repository.
   from the player's own `data\intro1.gfx` (640 × 480) with "MARTIAN GOTHIC", the rule and "UNIFICATION" drawn in
   light classical capitals and a small superscript "HD" (`src/common/IconArt.cs`); below 96 px only the planet. No game
   artwork ships with the patch. The EXEs carry a drawn fallback icon (`tools/MarsIcon.cs`).
+- The launcher looks like the game's own menu: dark colours, the menu's Mars picture (`data\metal.gfx`, read from the
+  player's game at run time) pale behind the pages, and the logo laid out like the CD artwork. While a page slides,
+  the page and the strips are drawn from prepared pictures, so sliding stays smooth at 150 / 200 % (`/bench=<file>`
+  measures it).
 - Modern movement turns the character towards the stick direction relative to the live camera view matrix and only
   in idle, walk, run and turn states.
 

@@ -113,6 +113,7 @@ namespace MartianGothicHD
             catch (Exception) { }
 
             BuildPages();
+            ApplyLook();
             edgeX = new float[pages.Count];
             for (int i = 0; i < pages.Count; i++) edgeX[i] = TargetEdge(i);
 
@@ -120,6 +121,83 @@ namespace MartianGothicHD
             padTimer.Start();
             animTimer.Tick += OnAnimTick;
             Shown += (o, e) => MaybeAutoCheckUpdate();
+        }
+
+        // ------------------------------------------------------------------ look (chosen by the user, 2026-12-17)
+
+        // Close to the game's own menu: dark colours, the menu's Mars picture pale behind the blades (read from the
+        // player's game at run time), logo like the CD artwork (classical capitals, rule, UNIFICATION, small HD).
+        Bitmap menuArt, menuArtPrepared;
+
+        void ApplyLook()
+        {
+            canvas.LogoClassic = true;
+            canvas.ClassicVersion = "v" + Version.Text;
+            // near-black with deep rust, one shade per page, Info the calmest
+            int[][] dark =
+            {
+                new[] { 0x4a, 0x1a, 0x12, 0x24, 0x0b, 0x08, 0x0e, 0x05, 0x04 },
+                new[] { 0x4e, 0x24, 0x12, 0x26, 0x10, 0x08, 0x0f, 0x07, 0x04 },
+                new[] { 0x46, 0x30, 0x1a, 0x22, 0x16, 0x0c, 0x0e, 0x09, 0x05 },
+                new[] { 0x3e, 0x18, 0x14, 0x1e, 0x0b, 0x09, 0x0c, 0x05, 0x04 },
+                new[] { 0x48, 0x12, 0x14, 0x22, 0x08, 0x0a, 0x0e, 0x04, 0x05 },
+                new[] { 0x3a, 0x16, 0x24, 0x1c, 0x0a, 0x12, 0x0b, 0x04, 0x08 },
+                new[] { 0x2c, 0x28, 0x2a, 0x18, 0x16, 0x18, 0x0b, 0x0a, 0x0c },
+            };
+            for (int i = 0; i < pages.Count && i < dark.Length; i++)
+            {
+                var d = dark[i];
+                pages[i].C0 = Color.FromArgb(d[0], d[1], d[2]);
+                pages[i].C1 = Color.FromArgb(d[3], d[4], d[5]);
+                pages[i].C2 = Color.FromArgb(d[6], d[7], d[8]);
+            }
+            menuArt = Game.LoadMenuArt(gameDir);
+        }
+
+        /// <summary>The game menu's Mars, mirrored to the upper right, pale behind the blade content; prepared once per size.</summary>
+        void DrawMenuArt(Graphics g)
+        {
+            if (menuArt == null) return;
+            int pw = (int)Math.Round(W * renderScale), ph = (int)Math.Round(H * renderScale);
+            if (menuArtPrepared == null || menuArtPrepared.Width != pw || menuArtPrepared.Height != ph)
+            {
+                if (menuArtPrepared != null) menuArtPrepared.Dispose();
+                menuArtPrepared = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+                menuArtPrepared.SetResolution(96, 96);
+                using (var mg = Graphics.FromImage(menuArtPrepared))
+                using (var ia = new ImageAttributes())
+                {
+                    mg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    var cm = new ColorMatrix { Matrix33 = 0.42f };
+                    ia.SetColorMatrix(cm);
+                    // 640 x 480 picture, Mars in its upper left: mirror it so the planet sits behind the logo and PLAY
+                    float s = ph / 480f;
+                    int dw = (int)Math.Round(640 * s);
+                    mg.DrawImage(menuArt, new Rectangle(pw, 0, -dw, ph), 0, 0, 640, 480, GraphicsUnit.Pixel, ia);
+                }
+                // soft left edge: fade the picture out over its left 45 % so no seam shows on the blade
+                int x0 = pw - (int)Math.Round(640 * (ph / 480f)), fadeW = (int)Math.Round((pw - x0) * 0.45f);
+                var bd = menuArtPrepared.LockBits(new Rectangle(0, 0, pw, ph), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+                var px = new byte[bd.Stride * ph];
+                Marshal.Copy(bd.Scan0, px, 0, px.Length);
+                for (int x = Math.Max(0, x0); x < Math.Min(pw, x0 + fadeW); x++)
+                {
+                    float t = (x - x0) / (float)fadeW;
+                    float k = t * t * (3 - 2 * t);
+                    for (int y = 0; y < ph; y++)
+                    {
+                        int o = y * bd.Stride + x * 4;
+                        for (int ch = 0; ch < 4; ch++) px[o + ch] = (byte)(px[o + ch] * k);   // premultiplied: scale all channels
+                    }
+                }
+                Marshal.Copy(px, 0, bd.Scan0, px.Length);
+                menuArtPrepared.UnlockBits(bd);
+            }
+            var st = g.Save();
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(menuArtPrepared, new RectangleF(0, 0, W, H), new RectangleF(0, 0, pw, ph), GraphicsUnit.Pixel);
+            g.Restore(st);
         }
 
         // ------------------------------------------------------------------ DPI
@@ -204,7 +282,7 @@ namespace MartianGothicHD
             Func<int> getMode = () => s.DisplayMode == "fullscreen" ? 1 : s.DisplayMode == "windowed" ? 2 : 0;
             Action<int> setMode = v => s.DisplayMode = v == 1 ? "fullscreen" : v == 2 ? "windowed" : "borderless";
 
-            // Mars family: one shade per page, Info the calmest
+            // placeholder shades; ApplyLook sets the dark game-menu colours
             var start = NewPage("nav_start", 0xc3, 0x41, 0x2f, 0x7a, 0x1c, 0x14, 0x4a, 0x0f, 0x0b);
             start.Side = "start";
             start.Rows.Add(Choice("g_mode", modes, getMode, setMode));
@@ -506,6 +584,7 @@ namespace MartianGothicHD
                 var saved = g.Save();
                 g.SetClip(shape);
                 canvas.FillBlade(g, edge, p.C0, p.C1, p.C2, 340, 620, 420);
+                DrawMenuArt(g);
 
                 float cl = edge + 3 + TB + 28;
                 float cw = (W - (pages.Count - 1 - cur) * S - TB - 26) - (cur * S + TB + 28);
