@@ -101,11 +101,11 @@ Game files are not part of the repository.
 - The game is not DPI aware. At 150 / 200 % display scaling Windows would virtualise its window and the borderless
   picture would land shifted to the bottom right, so `d3drm.dll` calls `SetProcessDPIAware` when it loads (same effect
   as the compatibility setting "Override high DPI scaling", for every install folder).
-- The game's own `mg.ico` has a broken 48 px image (the 32 px picture pasted onto a cut-off logo), which Windows shows
-  blurred on the desktop. Launcher, setup and shortcuts use `src/launcher/res/mg-hd.ico` instead, laid out like the CD
-  artwork: "MARTIAN GOTHIC" in light classical capitals over a rule and "UNIFICATION", with a small superscript "HD",
-  above a large Mars with its canyon band; below 96 px only the planet. Drawn by `tools/MarsIcon.cs` (procedural
-  planet, Palatino Linotype), no game artwork is used.
+- The game's own `mg.ico` has a broken 48 px image (the 32 px picture pasted onto a cut-off logo), which Windows
+  shows blurred on the desktop. At install time the setup builds `_HDPatch\mg-hd.ico` like the CD artwork: the Mars
+  from the player's own `data\intro1.gfx` (640 × 480) with "MARTIAN GOTHIC", the rule and "UNIFICATION" drawn in
+  light classical capitals and a small superscript "HD" (`src/common/IconArt.cs`); below 96 px only the planet. No game
+  artwork ships with the patch. The EXEs carry a drawn fallback icon (`tools/MarsIcon.cs`).
 - Modern movement turns the character towards the stick direction relative to the live camera view matrix and only
   in idle, walk, run and turn states.
 

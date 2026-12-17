@@ -451,8 +451,15 @@ namespace MartianGothicHD
         /// Window icon from the embedded mg-hd.ico (the HD Mars drawn by tools/MarsIcon.cs). The game's own mg.ico has a
         /// broken 48 px image (32 px picture pasted onto a cut-off logo), so it is no longer used.
         /// </summary>
-        public static System.Drawing.Icon AppIcon()
+        public static System.Drawing.Icon AppIcon(string preferredFile = null)
         {
+            try
+            {
+                // the HD icon the setup built from the player's game, if there is one
+                if (!string.IsNullOrEmpty(preferredFile) && System.IO.File.Exists(preferredFile))
+                    return new System.Drawing.Icon(preferredFile);
+            }
+            catch (Exception) { }
             try
             {
                 using (var s = System.Reflection.Assembly.GetEntryAssembly().GetManifestResourceStream("mg-hd.ico"))

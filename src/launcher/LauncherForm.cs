@@ -103,7 +103,7 @@ namespace MartianGothicHD
             scale = BladeDpi.WindowDpi(this) / 96f;
             ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
 
-            var appIcon = BladeDpi.AppIcon();
+            var appIcon = BladeDpi.AppIcon(Path.Combine(gameDir, Game.PatchDir, IconArt.IconFile));
             if (appIcon != null) Icon = appIcon;
             try
             {

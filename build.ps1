@@ -19,6 +19,7 @@ $commonSources = @(
     "src\common\GameRegistry.cs",
     "src\common\Text.cs",
     "src\common\Game.cs",
+    "src\common\IconArt.cs",
     "src\common\Settings.cs",
     "src\common\Theme.cs"
 ) | ForEach-Object { Join-Path $root $_ }
