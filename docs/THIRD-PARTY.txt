@@ -12,5 +12,10 @@ Third-Party Components & Licences
    Website: https://github.com/dege-diosg/dgVoodoo2
    Licence: Freeware (see dgVoodoo2 package terms)
 
+3. Official Martian Gothic: Unification Patch 2.0
+   Author:  TalonSoft (2000)
+   The setup carries the official, freely released patch data and applies it
+   only to an unmodified retail 1.0 installation, with a full backup.
+
 Martian Gothic: Unification is copyright of its respective rights holders.
-No original game files or assets are included in this package.
+Apart from the official Patch 2.0 above, no game files or assets are included in this package.

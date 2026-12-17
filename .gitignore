@@ -23,3 +23,6 @@ payload/
 *.pdb
 *.obj
 *.log
+
+# Analysis helper (local only)
+tools/gfx2png.py
