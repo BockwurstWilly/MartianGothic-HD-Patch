@@ -239,7 +239,8 @@ namespace MartianGothicHD
                 File.Copy(self, copy, true);
 
             var launcher = Path.Combine(dir, Game.LauncherExe);
-            var ico = File.Exists(Path.Combine(dir, "mg.ico")) ? Path.Combine(dir, "mg.ico") : launcher;
+            // The launcher carries the HD Mars icon; the game's mg.ico has a broken 48 px image (blurry on the desktop).
+            var ico = launcher;
             Shortcut.Create(Path.Combine(dir, ShortcutName), launcher, dir, ico);
             if (o.StartMenuShortcut)
             {

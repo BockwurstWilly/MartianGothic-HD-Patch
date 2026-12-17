@@ -77,11 +77,8 @@ namespace MartianGothicHD
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             scale = BladeDpi.WindowDpi(this) / 96f;
             ClientSize = new Size((int)Math.Round(W * scale), (int)Math.Round(H * scale));
-            var icoPath = string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, "mg.ico");
-            if (icoPath != null && File.Exists(icoPath))
-            {
-                try { Icon = new Icon(icoPath); } catch (Exception) { }
-            }
+            var appIcon = BladeDpi.AppIcon();
+            if (appIcon != null) Icon = appIcon;
             for (int i = 0; i < 2; i++) edgeX[i] = TargetEdge(i);
             padTimer.Tick += OnPadTick;
             padTimer.Start();

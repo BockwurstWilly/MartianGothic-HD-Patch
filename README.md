@@ -101,6 +101,9 @@ Game files are not part of the repository.
 - The game is not DPI aware. At 150 / 200 % display scaling Windows would virtualise its window and the borderless
   picture would land shifted to the bottom right, so `d3drm.dll` calls `SetProcessDPIAware` when it loads (same effect
   as the compatibility setting "Override high DPI scaling", for every install folder).
+- The game's own `mg.ico` has a broken 48 px image (the 32 px picture pasted onto a cut-off logo), which Windows shows
+  blurred on the desktop. Launcher, setup and shortcuts use `src/launcher/res/mg-hd.ico` instead: a Mars in the same
+  style, rendered procedurally by `tools/MarsIcon.cs` (16 to 256 px).
 - Modern movement turns the character towards the stick direction relative to the live camera view matrix and only
   in idle, walk, run and turn states.
 

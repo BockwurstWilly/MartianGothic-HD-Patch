@@ -6,7 +6,7 @@ namespace MartianGothicHD
 {
     static class Version
     {
-        public const string Text = "1.3.0";
+        public const string Text = "1.3.1";
     }
 
     static class T

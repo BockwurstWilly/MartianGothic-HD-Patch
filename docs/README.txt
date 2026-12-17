@@ -1,4 +1,4 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.3.0
+Martian Gothic: Unification – HD Patch & Launcher v1.3.1
 =========================================================
 Made by BockwurstWilly using generative AI
 Licence: PolyForm Noncommercial 1.0.0

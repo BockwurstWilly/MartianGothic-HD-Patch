@@ -8,7 +8,7 @@ $outDir = Join-Path $root "out"
 $relDir = Join-Path $outDir "release"
 New-Item -ItemType Directory -Force -Path $outDir, $relDir | Out-Null
 
-$version = "1.3.0"
+$version = "1.3.1"
 $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
 
@@ -49,6 +49,8 @@ if ($Dev) { $cscCommon += "/define:DEBUG" }
 
 Write-Host "Building MartianGothicHD_Launcher.exe ..."
 & $csc @cscCommon "/r:System.Web.Extensions.dll" `
+    "/win32icon:$(Join-Path $root "src\launcher\res\mg-hd.ico")" `
+    "/resource:$(Join-Path $root "src\launcher\res\mg-hd.ico"),mg-hd.ico" `
     "/resource:$(Join-Path $root "src\launcher\res\labs.png"),labs.png" `
     "/out:$launcherOut" @launcherSources
 if ($LASTEXITCODE -ne 0) { throw "Launcher build failed ($LASTEXITCODE)" }
@@ -123,6 +125,8 @@ Write-Host "Building MartianGothicHD_Setup.exe ..."
 & $csc @cscCommon `
     "/r:System.IO.Compression.dll" `
     "/r:System.IO.Compression.FileSystem.dll" `
+    "/win32icon:$(Join-Path $root "src\launcher\res\mg-hd.ico")" `
+    "/resource:$(Join-Path $root "src\launcher\res\mg-hd.ico"),mg-hd.ico" `
     "/resource:$payloadZip,payload.zip" `
     "/resource:$(Join-Path $root "src\setup\patch2-manifest.txt"),patch2-manifest.txt" `
     "/out:$setupOut" @setupSources

@@ -447,6 +447,20 @@ namespace MartianGothicHD
             try { SetProcessDPIAware(); } catch (EntryPointNotFoundException) { }
         }
 
+        /// <summary>
+        /// Window icon from the embedded mg-hd.ico (the HD Mars drawn by tools/MarsIcon.cs). The game's own mg.ico has a
+        /// broken 48 px image (32 px picture pasted onto a cut-off logo), so it is no longer used.
+        /// </summary>
+        public static System.Drawing.Icon AppIcon()
+        {
+            try
+            {
+                using (var s = System.Reflection.Assembly.GetEntryAssembly().GetManifestResourceStream("mg-hd.ico"))
+                    return s != null ? new System.Drawing.Icon(s) : null;
+            }
+            catch (Exception) { return null; }
+        }
+
         /// <summary>DPI of the monitor the window is on, else the system DPI.</summary>
         public static float WindowDpi(Control c)
         {
