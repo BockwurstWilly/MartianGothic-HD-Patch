@@ -1,4 +1,4 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.2.4
+Martian Gothic: Unification – HD Patch & Launcher v1.2.5
 =========================================================
 Made by BockwurstWilly using generative AI
 Licence: PolyForm Noncommercial 1.0.0
@@ -43,7 +43,7 @@ Steuerung (Controller):
   RT / X                 Schießen (Waffe gezogen) / sonst Rennen
   Rechter Stick          Mit gezogener Waffe: links/rechts drehen, nach unten = nach unten zielen
                          (leicht neigen = fein drehen, ganz = schnell); der linke Stick geht dann
-                         nur vor und zurück
+                         nur vor und zurück (schießen und drehen gehen auch im Gehen)
   LB / RB                Charakter wechseln (Tab)
   View / Back            Inventar (I)
   Start                  Pausenmenü (ESC)

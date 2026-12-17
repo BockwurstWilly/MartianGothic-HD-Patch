@@ -212,6 +212,7 @@ static int g_b_prev = 0;
 static int g_kick_frames = 0;       /* > 0: a kick was asked for with B and is still pending */
 static int g_aim_down = 0;          /* right stick held down in the stance (with hysteresis) */
 static int g_turn_tick = 0;         /* frame counter for the slow right-stick turn */
+static int g_turn_acc = 0;          /* right-stick turn share while walking with the weapon (1000 = one frame) */
 static int g_intro_done = 0;
 static int g_intro_tick = 0;
 static char g_game_dir[MAX_PATH];
@@ -648,7 +649,8 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
     int inStance  = (st == 0x0F);
     int poseReady = inStance && (uSt == 0x0F || uSt == 0x08 || uSt == 0x14 || uSt == 0x2B);
     int idleLike  = (st == 0x00 || st == 0x33 || st == 0x34);
-    int aimState  = inStance || st == 0x17 || st == 0x18;           /* states that read fire/lower/raise */
+    int walkArmed = (st == 0x0D || st == 0x0E);                    /* walking forward/back with the weapon */
+    int aimState  = inStance || st == 0x17 || st == 0x18 || walkArmed; /* states that read fire/lower/raise */
     int poseLevel = aimState && (uSt == 0x0F || uSt == 0x08);
     int poseDown  = aimState && (uSt == 0x14 || uSt == 0x2B);
     int combat    = aimState || st == 0x07 || st == 0x0A || st == 0x0D || st == 0x0E
@@ -704,7 +706,20 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
                  * Fully tilted: hold -> fast. */
                 int turnDir = 0;
                 if (ax > 12000 && ax * 10 > ay * 7) turnDir = rsx < 0 ? -1 : 1;
-                if (turnDir && (ax >= 28000 || (++g_turn_tick % 3) != 0)) {
+                int turnNow = 0;
+                if (turnDir && walkArmed) {
+                    /* Walking with the weapon the game always turns 0.11 rad per pressed frame (0x419DD1 /
+                     * 0x419F81): press only on a share of frames that grows with the tilt (12 % .. 100 %). */
+                    int a = ax > 32767 ? 32767 : ax;
+                    g_turn_acc += 120 + (880 * (a - 12000)) / 20767;
+                    if (g_turn_acc >= 1000) { g_turn_acc -= 1000; turnNow = 1; }
+                } else if (turnDir) {
+                    turnNow = (ax >= 28000 || (++g_turn_tick % 3) != 0);
+                    g_turn_acc = 0;
+                } else {
+                    g_turn_acc = 0;
+                }
+                if (turnNow) {
                     if (turnDir < 0) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
                     else             { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
                 }
