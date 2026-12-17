@@ -1,4 +1,4 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.2.2
+Martian Gothic: Unification – HD Patch & Launcher v1.2.3
 =========================================================
 Made by BockwurstWilly using generative AI
 Licence: PolyForm Noncommercial 1.0.0
@@ -40,8 +40,8 @@ Steuerung (Controller):
   B                      Treten (auch aus dem Laufen) / Zurück (in Menüs & Inventar)
   LT                     Kampfmodus: gedrückt halten = Waffe gezogen, loslassen = Waffe weg
                          (im Launcher auf Umschalten stellbar)
-  RT                     Schießen (Waffe gezogen) / sonst Rennen
-  X                      Nach unten schießen (Waffe gezogen) / sonst Rennen
+  RT / X                 Schießen (Waffe gezogen) / sonst Rennen
+  Rechter Stick          Mit gezogener Waffe: links/rechts drehen, nach unten = nach unten zielen
   LB / RB                Charakter wechseln (Tab)
   View / Back            Inventar (I)
   Start                  Pausenmenü (ESC)

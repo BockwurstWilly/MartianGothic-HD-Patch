@@ -210,6 +210,7 @@ static int g_ready_by_pad = 0;      /* the pad drew the weapon, so the pad may p
 static int g_lt_prev = 0;
 static int g_b_prev = 0;
 static int g_kick_frames = 0;       /* > 0: a kick was asked for with B and is still pending */
+static int g_aim_down = 0;          /* right stick held down in the stance (with hysteresis) */
 static int g_intro_done = 0;
 static int g_intro_tick = 0;
 static char g_game_dir[MAX_PATH];
@@ -401,7 +402,7 @@ static void EnsureXInput(void)
 static volatile LONG g_sony_alive = 0;
 static volatile WORD g_sony_btns = 0;
 static volatile BYTE g_sony_lt = 0, g_sony_rt = 0;
-static volatile int  g_sony_lx = 0, g_sony_ly = 0;
+static volatile int  g_sony_lx = 0, g_sony_ly = 0, g_sony_rx = 0, g_sony_ry = 0;
 static int g_sony_scan_tick = 119;
 static int g_sony_is_ds = 0;
 static HANDLE g_sony_handle = INVALID_HANDLE_VALUE;
@@ -473,12 +474,14 @@ static DWORD WINAPI SonyReadThread(LPVOID param)
         g_sony_rt   = rt;
         g_sony_lx   = SonyAxis(buf[d + 0], 0);
         g_sony_ly   = SonyAxis(buf[d + 1], 1);
+        g_sony_rx   = SonyAxis(buf[d + 2], 0);
+        g_sony_ry   = SonyAxis(buf[d + 3], 1);
     }
     if (g_sony_handle != INVALID_HANDLE_VALUE) {
         CloseHandle(g_sony_handle);
         g_sony_handle = INVALID_HANDLE_VALUE;
     }
-    g_sony_btns = 0; g_sony_lt = 0; g_sony_rt = 0; g_sony_lx = 0; g_sony_ly = 0;
+    g_sony_btns = 0; g_sony_lt = 0; g_sony_rt = 0; g_sony_lx = 0; g_sony_ly = 0; g_sony_rx = 0; g_sony_ry = 0;
     g_sony_alive = 0;
     return 0;
 }
@@ -553,7 +556,7 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
 
     WORD btns = 0;
     BYTE lt = 0, rt = 0;
-    int lx = 0, ly = 0;
+    int lx = 0, ly = 0, rsx = 0, rsy = 0;
     int any = 0;
 
     if (g_controller_enabled) {
@@ -574,6 +577,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
                     int magNew = (ax < 0 ? -ax : ax) + (ay < 0 ? -ay : ay);
                     int magCur = (lx < 0 ? -lx : lx) + (ly < 0 ? -ly : ly);
                     if (magNew > magCur) { lx = ax; ly = ay; }
+                    int bx = st.Gamepad.sThumbRX, by = st.Gamepad.sThumbRY;
+                    int rNew = (bx < 0 ? -bx : bx) + (by < 0 ? -by : by);
+                    int rCur = (rsx < 0 ? -rsx : rsx) + (rsy < 0 ? -rsy : rsy);
+                    if (rNew > rCur) { rsx = bx; rsy = by; }
                 } else {
                     g_xconnected[i] = 0;
                 }
@@ -590,6 +597,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
             int magNew = (ax < 0 ? -ax : ax) + (ay < 0 ? -ay : ay);
             int magCur = (lx < 0 ? -lx : lx) + (ly < 0 ? -ly : ly);
             if (magNew > magCur) { lx = ax; ly = ay; }
+            int bx = g_sony_rx, by = g_sony_ry;
+            int rNew = (bx < 0 ? -bx : bx) + (by < 0 ? -by : by);
+            int rCur = (rsx < 0 ? -rsx : rsx) + (rsy < 0 ? -rsy : rsy);
+            if (rNew > rCur) { rsx = bx; rsy = by; }
         }
     }
 
@@ -624,8 +635,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
     /* Game keys (order of the game's own key options, ger_computer.atf):
      *   km[4] Space  "Kampfmodus"           unarmed: kick (0x25); armed: draw (0x07/0x0A -> stance 0x0F);
      *                                       in the stance: put the weapon away (0x09/0x0B/0x30/0x37 -> idle)
-     *   km[5] Enter  "Aktion/Schiessen"     idle: use; in the stance: fire (pose 0x11/0x31)
-     *   km[6] RCtrl  "Nach unten schiessen" in the stance: shoot downwards (pose 0x12)
+     *   km[5] Enter  "Aktion/Schiessen"     idle: use; aiming level: fire; aiming down: raise (0x13/0x2A)
+     *   km[6] RCtrl  "Nach unten schiessen" aiming level: lower (0x12/0x29); aiming down: fire
+     * Aim poses [char+0x59]: level 0x0F (weapon type 3: 0x08), down 0x14 (type 3: 0x2B). There is no aiming up.
+     * Turning in the stance past the upper-body limit switches to 0x17/0x18 (armed turn, back to 0x0F).
      *   km[7] LCtrl  "Rennen/Treten"        with forward: run (0x06); in the stance: kick (0x26/0x27/0x2C/0x2D)
      * Space/Enter are only read in the idle states 0x00/0x33/0x34 and in the stance 0x0F, never while
      * walking. Input flags are level triggered (cleared every frame at 0x421D40). Details: docs/NOTES.md. */
@@ -634,7 +647,10 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
     int inStance  = (st == 0x0F);
     int poseReady = inStance && (uSt == 0x0F || uSt == 0x08 || uSt == 0x14 || uSt == 0x2B);
     int idleLike  = (st == 0x00 || st == 0x33 || st == 0x34);
-    int combat    = inStance || st == 0x07 || st == 0x0A || st == 0x0D || st == 0x0E
+    int aimState  = inStance || st == 0x17 || st == 0x18;           /* states that read fire/lower/raise */
+    int poseLevel = aimState && (uSt == 0x0F || uSt == 0x08);
+    int poseDown  = aimState && (uSt == 0x14 || uSt == 0x2B);
+    int combat    = aimState || st == 0x07 || st == 0x0A || st == 0x0D || st == 0x0E
                  || st == 0x26 || st == 0x27 || st == 0x2C || st == 0x2D;   /* weapon out or being drawn */
     int kicking   = (st == 0x25 || st == 0x26 || st == 0x27 || st == 0x2C || st == 0x2D);
 
@@ -664,15 +680,25 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
         if (!inGameplay) {
             if (rt > 80 || (btns & 0x4000)) SetKey(keys, km[7]);
         } else {
-            /* RT: fire with the weapon out, otherwise run. X: shoot downwards with the weapon out,
-             * otherwise run. Never LCtrl in the stance: there it would kick. */
-            if (rt > 80) {
-                if (poseReady) SetKey(keys, km[5]);
-                else if (!combat) SetKey(keys, km[7]);
-            }
-            if (btns & 0x4000) {
-                if (poseReady) SetKey(keys, km[6]);
-                else if (!combat) SetKey(keys, km[7]);
+            /* RT / X: run without the weapon out (both fire in the stance, see below).
+             * Never LCtrl in the stance: there it would kick. */
+            if ((rt > 80 || (btns & 0x4000)) && !combat) SetKey(keys, km[7]);
+
+            /* Stance: right stick down = aim down, released/up = aim level (the game has no aiming up);
+             * RT / X fire in whichever pose; right stick left/right turns (the game turns the body past its limit). */
+            if (aimState) {
+                if (rsy < -16000) g_aim_down = 1;
+                else if (rsy > -9000) g_aim_down = 0;
+                if (g_aim_down && poseLevel) SetKey(keys, km[6]);        /* lower */
+                else if (!g_aim_down && poseDown) SetKey(keys, km[5]);   /* raise */
+                else if (rt > 80 || (btns & 0x4000)) {
+                    if (poseLevel) SetKey(keys, km[5]);                  /* fire */
+                    else if (poseDown) SetKey(keys, km[6]);              /* fire downwards */
+                }
+                if (rsx < -dz) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
+                if (rsx >  dz) { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
+            } else {
+                g_aim_down = 0;
             }
         }
 
