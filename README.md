@@ -3,11 +3,12 @@
 *Deutsch weiter unten.*
 
 An unofficial HD patch for **Martian Gothic: Unification** (Creative Reality / TalonSoft, 2000). One setup makes the
-PC version run well on Windows 10 and 11: borderless fullscreen in the correct 4:3 picture, up to 4× HD 3D resolution,
+PC version run well on Windows 10 and 11: it can install the game straight from the CD or a disc image, borderless fullscreen in the correct 4:3 picture, up to 4× HD 3D resolution,
 the official Patch 2.0 built in, native Xbox and PlayStation controller support with modern controls, quicksave, and a
 clean, byte-exact uninstall.
 
-You need your own copy of the game, installed from the CD. No game files are part of this repository.
+You need your own copy of the game: the original CD or an image of it (ISO or CUE/BIN), or a game folder already
+installed from it. No game files are part of this repository.
 
 ![The HD launcher, graphics page](docs/screens/launcher-graphics.jpg)
 
@@ -15,6 +16,7 @@ You need your own copy of the game, installed from the CD. No game files are par
 
 | Area | Solution |
 | --- | --- |
+| Install from CD | The setup installs the game itself from the CD, a folder with its contents or an ISO / CUE/BIN image (read directly, no mounting): a full install with German speech, every file checked against the MD5 stored in the InstallShield header. The old 1999 installer and DirectX 7 are not needed |
 | Start on Windows 10/11 | Own `d3drm.dll` (the system no longer ships one), fixes the 160-line backbuffer crash at start, the ADPCM codec check that needed admin rights, DirectInput errors and the process that kept running after quitting |
 | Picture | Borderless fullscreen that survives Alt+Tab, correct 4:3 with black bars, up to 4× HD 3D resolution, VSync (dgVoodoo 2) |
 | Official Patch 2.0 | TalonSoft's multilingual Patch 2.0 (280 file fixes, e.g. Necropolis and laser scalpel crashes, the extrude and spider bugs, TriMorph AI) is applied with a full backup – only if every affected file is the known retail 1.0 version (SHA-256), otherwise skipped |
@@ -27,8 +29,10 @@ You need your own copy of the game, installed from the CD. No game files are par
 ## Install
 
 1. Download `MartianGothicHD_Setup.exe` from [Releases](../../releases). The release notes list its SHA-256 checksum.
-2. Run it, choose your Martian Gothic folder and click **Install**.
-3. Start **Martian Gothic – HD Launcher** from the desktop, choose your settings and press **PLAY**.
+2. Run it and choose your Martian Gothic folder. If the game is not installed yet, choose a new, empty folder and insert
+   the CD, or pick an ISO or CUE/BIN image under **Game CD**.
+3. Click **Install**. The setup installs the game first if needed, then the patch.
+4. Start **Martian Gothic – HD Launcher** from the desktop, choose your settings and press **PLAY**.
 
 The launcher looks for a new version at every start (can be switched off) and installs it on request; your settings
 stay. Updates are only installed when their SHA-256 checksum matches.
@@ -64,7 +68,7 @@ the inventory. The keyboard keeps the original tank controls unless modern contr
 - `.\build.ps1` builds the launcher, `d3drm.dll`, the setup and the release ZIP into `out\`. `-Dev` adds test hooks.
 - The version is set in `build.ps1` and `src/common/Text.cs`.
 - Launcher pages as PNG without a window: `MartianGothicHD_Launcher.exe /dir=<game> /snapshot=<folder> [/lang=en] [/scale=2]`.
-- Setup without a window: `MartianGothicHD_Setup.exe /install /silent /dir=<game>`.
+- Setup without a window: `MartianGothicHD_Setup.exe /install /silent /dir=<game> [/source=<CD drive, folder, .iso or .cue>]`.
 
 ## Layout
 
@@ -89,6 +93,11 @@ Game files are not part of the repository.
   action / fire, right Ctrl = shoot downwards, left Ctrl = run / kick. The game reads them only in certain character
   states (never while walking), and it has two aim poses (level and down). The gamepad layer turns stick and trigger
   input into exactly those keys at the right moment, so the game's own logic stays untouched.
+- The CD holds an InstallShield 6 setup (32-bit, not 16-bit). `src/setup/IsCab.cs` reads its cabinets (v6 file
+  descriptors, files split across `data1.cab`/`data2.cab`, chunked raw deflate) and `GameSource.cs` reads ISO 9660
+  images including Joliet names and raw 2352-byte BIN sectors. The install copies the `willbecompressed` and
+  `wontbecompressed` file groups plus the loose disc files (`oncdmustmove`, `oncdcanmove` = speech, `inventory.gfx`),
+  as a full install of the original setup would.
 - Modern movement turns the character towards the stick direction relative to the live camera view matrix and only
   in idle, walk, run and turn states.
 
@@ -96,6 +105,8 @@ Game files are not part of the repository.
 
 - [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) by Dege (freeware), see [`docs/THIRD-PARTY.txt`](docs/THIRD-PARTY.txt).
 - The official Patch 2.0 by TalonSoft.
+- [unshield](https://github.com/twogood/unshield) (MIT) as the reference for the InstallShield cabinet layout; no code
+  of it is included.
 
 Martian Gothic: Unification is a trademark of its respective owners. This project is not affiliated with Creative
 Reality, TalonSoft or Take-Two Interactive.
@@ -109,9 +120,11 @@ Made by BockwurstWilly using generative AI. Licence: [PolyForm Noncommercial 1.0
 Ein inoffizieller HD-Patch für **Martian Gothic: Unification** (PC, 2000). Ein Setup lässt das Spiel unter Windows 10
 und 11 gut laufen: randloses Vollbild im richtigen 4:3-Bild, bis zu 4× HD-3D-Auflösung, der offizielle Patch 2.0
 eingebaut, Xbox- und PlayStation-Controller mit moderner Steuerung, Schnellspeichern, ungeschnittenes rotes Blut und
-eine byte-genaue Deinstallation. Du brauchst dein eigenes, von CD installiertes Spiel.
+eine byte-genaue Deinstallation. Du brauchst dein eigenes Spiel: die CD, ein Abbild davon (ISO oder CUE/BIN) oder einen
+schon installierten Spielordner. Das Setup kann das Spiel selbst von CD oder Abbild installieren.
 
-**Installation:** `MartianGothicHD_Setup.exe` unter [Releases](../../releases) laden, starten, Spielordner wählen,
+**Installation:** `MartianGothicHD_Setup.exe` unter [Releases](../../releases) laden, starten, Spielordner wählen (noch
+nicht installiert: neuen leeren Ordner wählen und CD einlegen oder unter **Spiel-CD** ein Abbild wählen),
 **Installieren** klicken und über den **HD-Launcher** spielen. Deinstallieren im Launcher unter *Info* oder unter
 *Apps & Features*. Die ausführliche Spieler-Anleitung (deutsch/englisch) steht in
 [`docs/README.txt`](docs/README.txt).

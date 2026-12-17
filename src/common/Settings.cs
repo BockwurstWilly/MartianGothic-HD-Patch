@@ -53,8 +53,9 @@ namespace MartianGothicHD
             s.VSync = ini.GetBool("graphics", "vsync", s.VSync);
             // 1.0.x stored a 0..100 launcher value (50 = default) and wrote it 1:1 into the registry, although
             // the game uses 50..150 with 100 = neutral. Old values are shifted once (50 -> 100).
+            // A fresh install has no gamma value yet: keep the default, never shift it.
             int gamma = ini.GetInt("graphics", "gamma", s.Gamma);
-            if (ini.Get("graphics", "gamma_scale") != "game") gamma += 50;
+            if (ini.Get("graphics", "gamma") != null && ini.Get("graphics", "gamma_scale") != "game") gamma += 50;
             s.Gamma = ClampGamma(gamma);
             s.Subtitles = ini.GetBool("game", "subtitles", s.Subtitles);
             s.Monitor = Math.Max(0, Math.Min(16, ini.GetInt("graphics", "monitor", s.Monitor)));

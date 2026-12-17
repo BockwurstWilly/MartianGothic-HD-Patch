@@ -1,4 +1,4 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.2.5
+Martian Gothic: Unification – HD Patch & Launcher v1.3.0
 Third-Party Components & Licences
 =========================================================
 
@@ -16,6 +16,12 @@ Third-Party Components & Licences
    Author:  TalonSoft (2000)
    The setup carries the official, freely released patch data and applies it
    only to an unmodified retail 1.0 installation, with a full backup.
+
+4. unshield (format reference only, no code included)
+   Website: https://github.com/twogood/unshield
+   Licence: MIT
+   The setup reads the InstallShield 6 cabinets of the game CD with its own code,
+   following the file layout documented by this project.
 
 Martian Gothic: Unification is copyright of its respective rights holders.
 Apart from the official Patch 2.0 above, no game files or assets are included in this package.

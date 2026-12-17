@@ -6,7 +6,7 @@ namespace MartianGothicHD
 {
     static class Version
     {
-        public const string Text = "1.2.5";
+        public const string Text = "1.3.0";
     }
 
     static class T
@@ -209,6 +209,18 @@ namespace MartianGothicHD
             { "su_step_remove", "Dateien entfernen …" },
             { "su_step_restore", "Originale zurücklegen …" },
             { "su_step_done", "Fertig" },
+            { "su_source", "Spiel-CD" },
+            { "su_choose", "Wählen …" },
+            { "su_source_filter", "Martian-Gothic-CD (data1.hdr, ISO, CUE/BIN)|data1.hdr;*.iso;*.cue;*.bin|Alle Dateien|*.*" },
+            { "su_st_newgame", "Neuer Spielordner" },
+            { "su_st_nodisc", "CD einlegen oder ISO/CUE wählen" },
+            { "su_st_notempty", "Ordner ist nicht leer" },
+            { "su_st_disc", "Spiel wird installiert von {0}" },
+            { "su_step_game", "Spiel von CD installieren …" },
+            { "err_nodisc", "Das ist nicht die Martian-Gothic-CD (data1.hdr, data2.cab und martian gothic.exe fehlen)." },
+            { "err_notempty", "Der Zielordner ist nicht leer. Bitte einen neuen oder leeren Ordner wählen." },
+            { "err_space", "Zu wenig Speicherplatz: benötigt {0} MB, frei {1} MB." },
+            { "err_disc_file", "CD-Datei fehlt oder ist beschädigt: {0}" },
         };
 
         static readonly Dictionary<string, string> En = new Dictionary<string, string>
@@ -391,6 +403,18 @@ namespace MartianGothicHD
             { "su_step_remove", "Removing files …" },
             { "su_step_restore", "Restoring originals …" },
             { "su_step_done", "Done" },
+            { "su_source", "Game CD" },
+            { "su_choose", "Choose …" },
+            { "su_source_filter", "Martian Gothic CD (data1.hdr, ISO, CUE/BIN)|data1.hdr;*.iso;*.cue;*.bin|All files|*.*" },
+            { "su_st_newgame", "New game folder" },
+            { "su_st_nodisc", "Insert the CD or choose an ISO/CUE" },
+            { "su_st_notempty", "Folder is not empty" },
+            { "su_st_disc", "Installing the game from {0}" },
+            { "su_step_game", "Installing the game from CD …" },
+            { "err_nodisc", "This is not the Martian Gothic CD (data1.hdr, data2.cab and martian gothic.exe are missing)." },
+            { "err_notempty", "The target folder is not empty. Please choose a new or empty folder." },
+            { "err_space", "Not enough disk space: {0} MB needed, {1} MB free." },
+            { "err_disc_file", "CD file missing or damaged: {0}" },
         };
 
         public static string Get(string key)

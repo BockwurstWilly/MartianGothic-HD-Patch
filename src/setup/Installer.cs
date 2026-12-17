@@ -254,6 +254,17 @@ namespace MartianGothicHD
             log("Done.");
         }
 
+        /// <summary>Installs the game from the CD or a disc image into an empty folder, then the HD patch on top.</summary>
+        public void InstallFromDisc(GameSource src, string dir, InstallOptions o)
+        {
+            Step("su_step_game", 0f);
+            DiscInstall.Run(src, dir, f => Step("su_step_game", 0.8f * f), log);
+            var outer = Progress;
+            if (outer != null) Progress = (key, f) => outer(key, 0.8f + 0.2f * f);
+            try { Install(dir, o); }
+            finally { Progress = outer; }
+        }
+
         public void Uninstall(string dir)
         {
             if (Game.IsRunning(dir))

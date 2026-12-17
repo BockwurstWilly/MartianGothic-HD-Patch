@@ -1,4 +1,4 @@
-Martian Gothic: Unification – HD Patch & Launcher v1.2.5
+Martian Gothic: Unification – HD Patch & Launcher v1.3.0
 =========================================================
 Made by BockwurstWilly using generative AI
 Licence: PolyForm Noncommercial 1.0.0
@@ -7,6 +7,10 @@ DEUTSCH
 -------
 Installation:
   1. MartianGothicHD_Setup.exe starten und den Spielordner wählen.
+     Noch nicht installiert? Einen neuen, leeren Ordner wählen, die CD einlegen (oder unter
+     „Spiel-CD“ ein ISO- bzw. CUE/BIN-Abbild wählen) – das Setup installiert dann das Spiel
+     selbst (vollständig, mit deutscher Sprachausgabe, jede Datei per MD5 geprüft) und gleich
+     danach den HD-Patch. Der alte CD-Installer und DirectX 7 werden nicht gebraucht.
   2. Auf „Installieren“ klicken – danach über den HD Launcher spielen.
   3. Deinstallation über „Apps & Features“ oder im Launcher unter Info
      stellt den Spielordner byte-genau und die Registry-Einstellungen des Spiels
@@ -54,6 +58,10 @@ ENGLISH
 -------
 Installation:
   1. Run MartianGothicHD_Setup.exe and select your Martian Gothic game folder.
+     Not installed yet? Choose a new, empty folder and insert the CD (or pick an ISO or
+     CUE/BIN image under "Game CD"): the setup installs the game itself (full install,
+     every file checked by MD5) and the HD patch right after. The old CD installer and
+     DirectX 7 are not needed.
   2. Click "Install", then play via the HD Launcher.
   3. Uninstalling via Apps & Features or the launcher Info page restores the
      game folder byte for byte and the game's registry settings (save games are never touched).

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace MartianGothicHD
 {
     /// <summary>
-    /// MartianGothicHD_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/waitpid=N] [/restart] [/lang=de|en]
+    /// MartianGothicHD_Setup.exe [/install | /uninstall] [/dir="..."] [/source="CD drive, folder, .iso or .cue"] [/silent] [/nodesktop] [/nostartmenu] [/waitpid=N] [/restart] [/lang=de|en]
     /// </summary>
     static class Program
     {
@@ -80,7 +80,16 @@ namespace MartianGothicHD
                     {
                         if (dir == null) throw new InvalidOperationException(T.Get("err_nogame"));
                         var inst = new Installer(line => { w.WriteLine(line); w.Flush(); });
-                        if (install) inst.Install(dir, Options(args));
+                        var srcArg = Arg(args, "/source=");
+                        if (install && srcArg != null && !Game.IsGameDir(dir))
+                        {
+                            using (var src = GameSource.TryOpen(srcArg))
+                            {
+                                if (src == null) throw new InvalidOperationException(T.Get("err_nodisc"));
+                                inst.InstallFromDisc(src, dir, Options(args));
+                            }
+                        }
+                        else if (install) inst.Install(dir, Options(args));
                         else inst.Uninstall(dir);
                         if (install && restart)
                         {
@@ -117,7 +126,7 @@ namespace MartianGothicHD
                 }
             }
 
-            var form = new SetupForm(dir);
+            var form = new SetupForm(dir, Arg(args, "/source="));
             var snap = Arg(args, "/snapshot=");
             if (snap != null)
             {

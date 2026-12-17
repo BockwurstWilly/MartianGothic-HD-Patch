@@ -39,6 +39,7 @@ namespace MartianGothicHD
         static readonly Color[] Slate = { Color.FromArgb(0x5d, 0x52, 0x57), Color.FromArgb(0x35, 0x30, 0x35), Color.FromArgb(0x1d, 0x1a, 0x1e) };
 
         string dir;
+        GameSource source;
         bool desktop = true, startMenu = true;
         Mode mode = Mode.Ready;
         bool lastWasUpdate, removing;
@@ -54,12 +55,18 @@ namespace MartianGothicHD
         DateTime nextRepeat = DateTime.MinValue;
 
         sealed class Hit { public RectangleF R; public Action OnClick; public string Tip; }
+        sealed class RowSpec { public string Label, Value; public RowKind Kind; public bool On; }
         readonly List<Hit> hits = new List<Hit>();
         string shownTip;
 
-        public SetupForm(string initialDir)
+        public SetupForm(string initialDir, string sourceArg = null)
         {
             dir = initialDir ?? "";
+            if (!Game.IsGameDir(dir))
+            {
+                source = sourceArg != null ? GameSource.TryOpen(sourceArg) : GameSource.FindDrive();
+                if (string.IsNullOrEmpty(dir)) dir = DefaultGameDir();   // no game found: offer a fresh install there
+            }
             Text = T.Get("su_title");
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -85,6 +92,27 @@ namespace MartianGothicHD
 
         bool Valid { get { return !string.IsNullOrEmpty(dir) && Game.IsGameDir(dir); } }
         bool Installed { get { return Valid && Installer.IsInstalled(dir); } }
+        /// <summary>The chosen folder holds no game yet: offer to install it from the CD / disc image.</summary>
+        bool DiscMode { get { return !Valid && !string.IsNullOrEmpty(dir); } }
+        bool CanRun { get { return Valid || (DiscMode && source != null && DiscInstall.CanInstallInto(dir)); } }
+
+        static string DefaultGameDir()
+        {
+            var drive = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+            return Path.Combine(drive, "Games", "Martian Gothic");
+        }
+
+        /// <summary>Row actions in display order (the disc row only when the folder holds no game).</summary>
+        List<KeyValuePair<string, Action>> RowActions()
+        {
+            var r = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("dir", Browse) };
+            if (DiscMode) r.Add(new KeyValuePair<string, Action>("src", BrowseSource));
+            r.Add(new KeyValuePair<string, Action>("desk", () => { desktop = !desktop; sounds.Play("toggle"); }));
+            r.Add(new KeyValuePair<string, Action>("start", () => { startMenu = !startMenu; sounds.Play("toggle"); }));
+            return r;
+        }
+
+        int BigIndex { get { return RowActions().Count; } }
 
         string Title()
         {
@@ -104,15 +132,13 @@ namespace MartianGothicHD
             var t = new List<Action>();
             if (mode == Mode.Ready)
             {
-                t.Add(Browse);
-                t.Add(() => { desktop = !desktop; sounds.Play("toggle"); });
-                t.Add(() => { startMenu = !startMenu; sounds.Play("toggle"); });
+                foreach (var a in RowActions()) t.Add(a.Value);
                 t.Add(RunInstall);
                 if (Installed) t.Add(RunUninstall);
             }
             else if (mode == Mode.Done) { t.Add(OpenLauncher); t.Add(CloseWithSound); }
             else if (mode == Mode.Removed) t.Add(CloseWithSound);
-            else if (mode == Mode.Failed) t.Add(() => { mode = Mode.Ready; focus = 3; Invalidate(); });
+            else if (mode == Mode.Failed) t.Add(() => { mode = Mode.Ready; focus = BigIndex; Invalidate(); });
             return t;
         }
 
@@ -174,13 +200,11 @@ namespace MartianGothicHD
             if (mode == Mode.Ready || mode == Mode.Busy)
             {
                 bool busy = mode == Mode.Busy;
-                var rows = new[]
-                {
-                    new { Label = T.Get("su_dir"), Value = T.Get("su_change"), Kind = RowKind.Action, On = false },
-                    new { Label = T.Get("su_desktop"), Value = desktop ? T.Get("on") : T.Get("off"), Kind = RowKind.Toggle, On = desktop },
-                    new { Label = T.Get("su_startmenu"), Value = startMenu ? T.Get("on") : T.Get("off"), Kind = RowKind.Toggle, On = startMenu },
-                };
-                for (int i = 0; i < rows.Length; i++)
+                var rows = new List<RowSpec> { new RowSpec { Label = T.Get("su_dir"), Value = T.Get("su_change"), Kind = RowKind.Action } };
+                if (DiscMode) rows.Add(new RowSpec { Label = T.Get("su_source"), Value = T.Get("su_choose"), Kind = RowKind.Action });
+                rows.Add(new RowSpec { Label = T.Get("su_desktop"), Value = desktop ? T.Get("on") : T.Get("off"), Kind = RowKind.Toggle, On = desktop });
+                rows.Add(new RowSpec { Label = T.Get("su_startmenu"), Value = startMenu ? T.Get("on") : T.Get("off"), Kind = RowKind.Toggle, On = startMenu });
+                for (int i = 0; i < rows.Count; i++)
                 {
                     var r = new RectangleF(cl, RowsTop + i * (RowH + RowGap), RowsW, RowH);
                     BladeCanvas.DrawRow(g, r, rows[i].Label, rows[i].Value, rows[i].Kind, rows[i].On, !busy && focus == i);
@@ -203,13 +227,13 @@ namespace MartianGothicHD
                 else
                 {
                     string big = (Installed ? T.Get("su_update") : T.Get("su_install")).ToUpperInvariant();
-                    if (Valid) DrawBig(g, side, "a", big, k, 3);
+                    if (CanRun) DrawBig(g, side, "a", big, k, BigIndex);
                     else
                     {
                         BladeCanvas.DrawGlass(g, side, 26);
                         DrawCentered(g, side, big, Theme.Display(13f, FontStyle.Regular), Color.FromArgb(120, 255, 255, 255));
                     }
-                    if (Installed) DrawSmall(g, small, T.Get("btn_uninstall"), 4);
+                    if (Installed) DrawSmall(g, small, T.Get("btn_uninstall"), BigIndex + 1);
                     DrawStatus(g, cl, cw);
                 }
             }
@@ -269,6 +293,12 @@ namespace MartianGothicHD
             var ok = Color.FromArgb(204, 140, 210, 110);
             var bad = Color.FromArgb(230, 255, 120, 100);
             string second = null;
+            if (DiscMode)
+            {
+                second = source == null ? T.Get("su_st_nodisc")
+                    : !DiscInstall.CanInstallInto(dir) ? T.Get("su_st_notempty")
+                    : T.Format("su_st_disc", File.Exists(source.Display) ? Path.GetFileName(source.Display) : source.Display);
+            }
             if (Valid)
             {
                 var iv = Installer.InstalledVersion(dir);
@@ -276,8 +306,8 @@ namespace MartianGothicHD
                 else second = T.Get("su_st_patch2");
             }
             float x = cl;
-            string first = string.IsNullOrEmpty(dir) ? T.Get("su_st_nogame") : Valid ? T.Get("st_found") : T.Get("su_st_invalid");
-            BladeCanvas.DrawDot(g, x, y, Valid ? ok : bad);
+            string first = string.IsNullOrEmpty(dir) ? T.Get("su_st_nogame") : Valid ? T.Get("st_found") : DiscInstall.CanInstallInto(dir) ? T.Get("su_st_newgame") : T.Get("su_st_invalid");
+            BladeCanvas.DrawDot(g, x, y, CanRun ? ok : bad);
             using (var b = new SolidBrush(dim)) g.DrawString(first, f, b, x + 13, y);
             x += 13 + g.MeasureString(first + " ", f).Width;
             float wSecond = second != null ? 13 + g.MeasureString(second, f).Width + 20 : 0;
@@ -297,7 +327,11 @@ namespace MartianGothicHD
             if (second != null)
             {
                 BladeCanvas.DrawDot(g, x, y, Color.FromArgb(220, BladeCanvas.Accent));
-                using (var b = new SolidBrush(dim)) g.DrawString(second, f, b, x + 13, y);
+                var sr = new RectangleF(x + 13, y, Math.Max(20, cl + cw - x - 13), 18);
+                using (var b = new SolidBrush(dim))
+                using (var fmt = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisPath })
+                    g.DrawString(second, f, b, sr, fmt);
+                if (DiscMode && source != null) hits.Add(new Hit { R = sr, Tip = source.Display });
             }
         }
 
@@ -354,14 +388,39 @@ namespace MartianGothicHD
             Invalidate();
         }
 
+        void BrowseSource()
+        {
+            sounds.Play("select");
+            using (var dlg = new OpenFileDialog { Filter = T.Get("su_source_filter"), Title = T.Get("su_source"), CheckFileExists = true })
+            {
+                if (source != null && File.Exists(source.Display)) dlg.FileName = source.Display;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                var s = GameSource.TryOpen(dlg.FileName);
+                if (s == null)
+                {
+                    sounds.Play("back");
+                    MessageBox.Show(this, T.Get("err_nodisc"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (source != null) source.Dispose();
+                source = s;
+            }
+            Invalidate();
+        }
+
         void RunInstall()
         {
-            if (!Valid) { sounds.Play("back"); return; }
+            if (!CanRun) { sounds.Play("back"); return; }
             lastWasUpdate = Installer.IsInstalled(dir);
             removing = false;
             var opts = new InstallOptions { DesktopShortcut = desktop, StartMenuShortcut = startMenu };
             var target = dir;
-            Run(inst => inst.Install(target, opts), Mode.Done);
+            if (Valid) Run(inst => inst.Install(target, opts), Mode.Done);
+            else
+            {
+                var src = source;
+                Run(inst => inst.InstallFromDisc(src, target, opts), Mode.Done);
+            }
         }
 
         void RunUninstall()
@@ -477,7 +536,7 @@ namespace MartianGothicHD
                 case Keys.Down: MoveFocus(+1); return true;
                 case Keys.Left:
                 case Keys.Right:
-                    if (mode == Mode.Ready && (focus == 1 || focus == 2)) { ActivateFocus(); }
+                    if (mode == Mode.Ready && focus < BigIndex && RowActions()[focus].Key.Length > 3) { ActivateFocus(); }
                     return true;
                 case Keys.Enter:
                 case Keys.Space: ActivateFocus(); return true;
@@ -579,7 +638,7 @@ namespace MartianGothicHD
                 }
             };
             mode = Mode.Ready; focus = 0; shot("ready");
-            focus = 3; shot("ready-button");
+            focus = BigIndex; shot("ready-button");
             mode = Mode.Busy; lastWasUpdate = Installed; progress = 0.45f; stepKey = "su_step_files"; shot("busy");
             mode = Mode.Done; focus = 0; shot("done");
             mode = Mode.Removed; shot("removed");
@@ -587,8 +646,10 @@ namespace MartianGothicHD
             lock (logLines) { logLines.Clear(); logLines.AddRange(new[] { "Updating existing installation...", "Patch 2.0: already present, skipped.", "Installed: MartianGothicHD_Launcher.exe", "Installed: d3drm.dll", "Done." }); }
             cur = 1; mode = Mode.Done; shot("log");
             cur = 0;
-            var keep = dir; dir = @"C:\Program Files (x86)\GOG Galaxy\Games\Martian Gothic Unification"; mode = Mode.Ready; focus = 0; shot("ready-invalid");
-            dir = keep;
+            var keep = dir; var keepSrc = source;
+            dir = @"C:\Program Files (x86)\GOG Galaxy\Games\Martian Gothic Unification"; source = null; mode = Mode.Ready; focus = 0; shot("ready-invalid");
+            dir = @"D:\Spiele\Martian Gothic"; source = keepSrc; focus = 1; shot("ready-disc");
+            dir = keep; source = keepSrc;
         }
 
         protected override void Dispose(bool disposing)
@@ -601,6 +662,7 @@ namespace MartianGothicHD
                 sounds.Dispose();
                 tip.Dispose();
                 if (backBuffer != null) backBuffer.Dispose();
+                if (source != null) source.Dispose();
             }
             base.Dispose(disposing);
         }

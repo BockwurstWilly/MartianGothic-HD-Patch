@@ -8,7 +8,7 @@ $outDir = Join-Path $root "out"
 $relDir = Join-Path $outDir "release"
 New-Item -ItemType Directory -Force -Path $outDir, $relDir | Out-Null
 
-$version = "1.2.5"
+$version = "1.3.0"
 $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
 
@@ -111,6 +111,9 @@ $setupSources = $commonSources + (@(
     "src\ui\MenuSounds.cs",
     "src\ui\Pad.cs",
     "src\setup\Installer.cs",
+    "src\setup\IsCab.cs",
+    "src\setup\GameSource.cs",
+    "src\setup\DiscInstall.cs",
     "src\setup\Patch2.cs",
     "src\setup\SetupForm.cs",
     "src\setup\Program.cs"
