@@ -519,6 +519,13 @@ namespace MartianGothicHD
             }
         }
 
+        /// <summary>The handle already exists (DPI query), so centre again now that the final size is known.</summary>
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            CenterToScreen();
+        }
+
         protected override void WndProc(ref Message m)
         {
             float s = BladeDpi.HandleDpiChanged(this, ref m);

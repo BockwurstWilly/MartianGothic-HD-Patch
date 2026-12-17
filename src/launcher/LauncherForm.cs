@@ -127,6 +127,16 @@ namespace MartianGothicHD
 
         // ------------------------------------------------------------------ DPI
 
+        /// <summary>
+        /// The handle already exists (DPI query in the constructor), so CenterScreen was applied at the initial size;
+        /// centre again now that the final size is known.
+        /// </summary>
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            CenterToScreen();
+        }
+
         protected override void WndProc(ref Message m)
         {
             // moved to a monitor with another scale: redraw sharp at the new size Windows suggests
