@@ -205,8 +205,11 @@ static int g_char_swap_select = 0;  /* 0 = LB/RB switch character, 1 = View/Shar
 static int g_is_german = 1;
 static int g_submenu_mode = 0;      /* 0 = normal menu, 1 = save slots page, 2 = load slots page */
 static int g_submenu_esc_held = 0;
-static int g_lt_was_held = 0;
-static int g_holster_frames = 0;
+static int g_want_ready = 0;        /* pad wants combat mode (weapon out): LT held, or toggled with LT */
+static int g_ready_by_pad = 0;      /* the pad drew the weapon, so the pad may put it away again */
+static int g_lt_prev = 0;
+static int g_b_prev = 0;
+static int g_kick_frames = 0;       /* > 0: a kick was asked for with B and is still pending */
 static int g_intro_done = 0;
 static int g_intro_tick = 0;
 static char g_game_dir[MAX_PATH];
@@ -618,61 +621,22 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
         st  = *(unsigned char *)(UINT_PTR)(cAddr + 0x5A);
         uSt = *(unsigned char *)(UINT_PTR)(cAddr + 0x59);
     }
-    int inAimStance = (st == 0x0F || st == 0x25 || uSt == 0x0F || uSt == 0x08 || uSt == 0x14 || uSt == 0x2B);
-
-    if (any) {
-        if (btns & 0x1000) { SetKey(keys, km[5]); SetKey(keys, 0x1C); }
-        if (rt > 80 || (btns & 0x4000)) SetKey(keys, km[7]);
-        if (g_char_swap_select) {
-            if (btns & 0x0020) SetKey(keys, km[8]);           /* View / Share -> switch character */
-            if (btns & 0x8000) SetKey(keys, km[9]);           /* Y / Triangle -> inventory */
-        } else {
-            if (btns & (0x0100 | 0x0200)) SetKey(keys, km[8]); /* LB / RB -> switch character */
-            if (btns & 0x0020) SetKey(keys, km[9]);           /* View / Share -> inventory */
-        }
-        if (btns & 0x0010) SetKey(keys, 0x01);
-
-        if (g_hold_to_aim && inGameplay) {
-            if (lt > 80) {
-                g_lt_was_held = 1;
-                g_holster_frames = 0;
-                if (!inAimStance) {
-                    SetKey(keys, km[4]); /* Draw weapon into aiming stance */
-                }
-            } else {
-                if (g_lt_was_held) {
-                    g_lt_was_held = 0;
-                    if (inAimStance) g_holster_frames = 3;
-                }
-                if (g_holster_frames > 0) {
-                    g_holster_frames--;
-                    if (inAimStance) SetKey(keys, km[6]); /* Holster weapon */
-                    else g_holster_frames = 0;
-                }
-            }
-        } else {
-            g_lt_was_held = 0;
-            g_holster_frames = 0;
-            if (lt > 80) SetKey(keys, km[6]);
-        }
-
-        if (btns & 0x2000) {
-            if (!inGameplay) {
-                g_b_was_menu_back = 1;
-                SetKey(keys, 0x01);
-            } else if (!g_b_was_menu_back) {
-                SetKey(keys, km[4]);
-            }
-        } else {
-            g_b_was_menu_back = 0;
-        }
-    } else {
-        g_b_was_menu_back = 0;
-        g_lt_was_held = 0;
-        g_holster_frames = 0;
-    }
-
-    int isAiming = inAimStance || (lt > 80) || (km[6] < 256 && (keys[km[6]] & 0x80) != 0);
+    /* Game keys (order of the game's own key options, ger_computer.atf):
+     *   km[4] Space  "Kampfmodus"           unarmed: kick (0x25); armed: draw (0x07/0x0A -> stance 0x0F);
+     *                                       in the stance: put the weapon away (0x09/0x0B/0x30/0x37 -> idle)
+     *   km[5] Enter  "Aktion/Schiessen"     idle: use; in the stance: fire (pose 0x11/0x31)
+     *   km[6] RCtrl  "Nach unten schiessen" in the stance: shoot downwards (pose 0x12)
+     *   km[7] LCtrl  "Rennen/Treten"        with forward: run (0x06); in the stance: kick (0x26/0x27/0x2C/0x2D)
+     * Space/Enter are only read in the idle states 0x00/0x33/0x34 and in the stance 0x0F, never while
+     * walking. Input flags are level triggered (cleared every frame at 0x421D40). Details: docs/NOTES.md. */
+    unsigned char wpn = 0;
+    if (charIdx < 3) wpn = *(unsigned char *)(UINT_PTR)(g_a->gCharBase + (unsigned int)charIdx * 0xAC4 + 0x77);
+    int inStance  = (st == 0x0F);
+    int poseReady = inStance && (uSt == 0x0F || uSt == 0x08 || uSt == 0x14 || uSt == 0x2B);
+    int idleLike  = (st == 0x00 || st == 0x33 || st == 0x34);
+    int combat    = inStance || st == 0x07 || st == 0x0A || st == 0x0D || st == 0x0E
+                 || st == 0x26 || st == 0x27 || st == 0x2C || st == 0x2D;   /* weapon out or being drawn */
+    int kicking   = (st == 0x25 || st == 0x26 || st == 0x27 || st == 0x2C || st == 0x2D);
 
     /* Only allow Modern Movement in genuine idle/walk/run/turn states ([char + 0x5A],
      * verified via state dispatcher at 0x44B1ED). Excludes zombie bites, knockdowns,
@@ -682,9 +646,87 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
                    st == 0x17 || st == 0x18 || st == 0x19 || st == 0x33 || st == 0x34 ||
                    st == 0x36 || st == 0x40);
 
+    int ltDown = any && lt > 80;
+    int bDown  = any && (btns & 0x2000);
+    int blockMove = 0;   /* hold the pad's movement back, so the game reaches idle and takes Space */
+
+    if (any) {
+        if (btns & 0x1000) { SetKey(keys, km[5]); SetKey(keys, 0x1C); }
+        if (g_char_swap_select) {
+            if (btns & 0x0020) SetKey(keys, km[8]);           /* View / Share -> switch character */
+            if (btns & 0x8000) SetKey(keys, km[9]);           /* Y / Triangle -> inventory */
+        } else {
+            if (btns & (0x0100 | 0x0200)) SetKey(keys, km[8]); /* LB / RB -> switch character */
+            if (btns & 0x0020) SetKey(keys, km[9]);           /* View / Share -> inventory */
+        }
+        if (btns & 0x0010) SetKey(keys, 0x01);
+
+        if (!inGameplay) {
+            if (rt > 80 || (btns & 0x4000)) SetKey(keys, km[7]);
+        } else {
+            /* RT: fire with the weapon out, otherwise run. X: shoot downwards with the weapon out,
+             * otherwise run. Never LCtrl in the stance: there it would kick. */
+            if (rt > 80) {
+                if (poseReady) SetKey(keys, km[5]);
+                else if (!combat) SetKey(keys, km[7]);
+            }
+            if (btns & 0x4000) {
+                if (poseReady) SetKey(keys, km[6]);
+                else if (!combat) SetKey(keys, km[7]);
+            }
+        }
+
+        if (bDown && !inGameplay) {
+            g_b_was_menu_back = 1;                            /* B in menus = back, until released */
+            SetKey(keys, 0x01);
+        }
+    }
+    if (!bDown) g_b_was_menu_back = 0;
+
+    if (!inGameplay || charIdx >= 3) {
+        g_kick_frames = 0;          /* menus, inventory, scenes: keep combat mode as it is */
+    } else {
+        /* LT: combat mode (weapon out). Hold mode: while LT is held. Toggle mode: each LT press switches. */
+        if (g_hold_to_aim) g_want_ready = ltDown;
+        else if (ltDown && !g_lt_prev) g_want_ready = !g_want_ready;
+        if (wpn == 0) g_want_ready = 0;                       /* unarmed: Space would kick, not draw */
+
+        if (g_want_ready) {
+            if (combat) g_ready_by_pad = 1;                   /* weapon is out while the pad wants it */
+            else {
+                if (idleLike) { SetKey(keys, km[4]); g_ready_by_pad = 1; }   /* draw */
+                else if (canMove) blockMove = 1;                             /* walking: stop first */
+            }
+        } else if (g_ready_by_pad) {
+            if (poseReady) SetKey(keys, km[4]);               /* put the weapon away */
+            else if (!combat) g_ready_by_pad = 0;             /* weapon is away */
+        }
+        /* Toggle mode: combat mode lost otherwise (hit, scene, weapon change) -> do not draw again by itself */
+        if (!g_hold_to_aim && g_ready_by_pad && !combat && !idleLike && !canMove) {
+            g_want_ready = 0;
+            g_ready_by_pad = 0;
+        }
+
+        /* B: one kick per press, also while walking (the game only kicks from idle or from the stance) */
+        if (bDown && !g_b_prev && !g_b_was_menu_back) g_kick_frames = 30;
+        if (g_kick_frames > 0) {
+            g_kick_frames--;
+            if (kicking) g_kick_frames = 0;                   /* started */
+            else if (poseReady) SetKey(keys, km[7]);          /* armed kick from the stance */
+            else if (combat) { if (st == 0x0D || st == 0x0E) blockMove = 1; }
+            else if (wpn != 0) g_kick_frames = 0;             /* armed without stance: the game has no kick */
+            else if (idleLike) SetKey(keys, km[4]);           /* unarmed kick */
+            else if (canMove) blockMove = 1;
+        }
+    }
+    g_lt_prev = ltDown;
+    g_b_prev = bDown;
+
+    int isAiming = combat || g_want_ready;
+
     /* Modern (camera-relative) movement, separately for gamepad and keyboard. An input device whose
      * switch is off keeps the original tank controls (the game's own handling of the keys). */
-    int modernActive = (g_modern_pad || g_modern_kb) && inGameplay && !isAiming && canMove;
+    int modernActive = (g_modern_pad || g_modern_kb) && inGameplay && !isAiming && canMove && !blockMove;
     float sx = 0.0f, sy = 0.0f;
     if (modernActive) {
         if (g_modern_pad && any) {
@@ -803,7 +845,7 @@ __attribute__((used)) void __stdcall InjectGamepadKeys(void)
         }
 
         /* Gamepad -> original tank controls (menus, aiming, or modern movement off for the pad) */
-        if (any) {
+        if (any && !blockMove) {
             if ((btns & 0x0004) || lx < -dz) { SetKey(keys, km[0]); SetKey(keys, 0xCB); }
             if ((btns & 0x0008) || lx >  dz) { SetKey(keys, km[1]); SetKey(keys, 0xCD); }
             if ((btns & 0x0001) || ly >  dz) { SetKey(keys, km[2]); SetKey(keys, 0xC8); }

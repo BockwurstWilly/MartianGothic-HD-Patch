@@ -251,7 +251,7 @@ namespace MartianGothicHD
                 () => s.GlyphStyle == "xbox" ? 1 : s.GlyphStyle == "ps" ? 2 : 0, v => s.GlyphStyle = v == 1 ? "xbox" : v == 2 ? "ps" : "auto"));
 
             var bind = NewPage("nav_bindings", 0x8e, 0x3b, 0x2c, 0x55, 0x20, 0x16, 0x2e, 0x10, 0x0b);
-            foreach (var k in new[] { "b_use", "b_run", "b_aim", "b_fire", "b_inv", "b_swap", "b_menu" })
+            foreach (var k in new[] { "b_use", "b_kick", "b_aim", "b_fire", "b_down", "b_inv", "b_swap", "b_menu" })
             {
                 var key = k;
                 bool swapAffected = key == "b_inv" || key == "b_swap";

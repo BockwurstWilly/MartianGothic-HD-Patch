@@ -6,7 +6,7 @@ namespace MartianGothicHD
 {
     static class Version
     {
-        public const string Text = "1.2.1";
+        public const string Text = "1.2.2";
     }
 
     static class T
@@ -103,16 +103,18 @@ namespace MartianGothicHD
 
             // Bindings
             { "b_use", "Benutzen / Bestätigen" },
-            { "b_run", "Rennen / Abbrechen" },
-            { "b_aim", "Zielen" },
-            { "b_fire", "Feuern" },
+            { "b_kick", "Treten" },
+            { "b_aim", "Kampfmodus (Waffe ziehen)" },
+            { "b_fire", "Schießen · sonst Rennen" },
+            { "b_down", "Nach unten schießen · sonst Rennen" },
             { "b_inv", "Inventar" },
             { "b_swap", "Charakter wechseln" },
             { "b_menu", "Karte / Menü" },
             { "b_use_btn", "A / Kreuz" },
-            { "b_run_btn", "B / Kreis (Menü: Zurück)" },
+            { "b_kick_btn", "B / Kreis (Menü: Zurück)" },
             { "b_aim_btn", "LT / L2" },
-            { "b_fire_btn", "RT / R2 · X / Quadrat" },
+            { "b_fire_btn", "RT / R2" },
+            { "b_down_btn", "X / Quadrat" },
             { "b_inv_btn", "View / Share" },
             { "b_inv_btn_sel", "Y / Dreieck" },
             { "b_swap_btn", "LB / RB" },
@@ -283,16 +285,18 @@ namespace MartianGothicHD
 
             // Bindings
             { "b_use", "Use / Confirm" },
-            { "b_run", "Run / Cancel" },
-            { "b_aim", "Aim" },
-            { "b_fire", "Fire" },
+            { "b_kick", "Kick" },
+            { "b_aim", "Combat mode (draw weapon)" },
+            { "b_fire", "Fire · otherwise run" },
+            { "b_down", "Shoot downwards · otherwise run" },
             { "b_inv", "Inventory" },
             { "b_swap", "Switch character" },
             { "b_menu", "Map / Menu" },
             { "b_use_btn", "A / Cross" },
-            { "b_run_btn", "B / Circle (menus: back)" },
+            { "b_kick_btn", "B / Circle (menus: back)" },
             { "b_aim_btn", "LT / L2" },
-            { "b_fire_btn", "RT / R2 · X / Square" },
+            { "b_fire_btn", "RT / R2" },
+            { "b_down_btn", "X / Square" },
             { "b_inv_btn", "View / Share" },
             { "b_inv_btn_sel", "Y / Triangle" },
             { "b_swap_btn", "LB / RB" },
